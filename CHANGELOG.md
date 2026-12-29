@@ -6,6 +6,17 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-29
+
+### 变更 / Changed
+
+- 提高分割线可见性：结构性分割线与中性控件轮廓改为 1px，并使用当前主题文字色混出的细线颜色；白底更清楚，深色主题同样保持适中对比。
+  Improved divider visibility with true 1px structural lines and neutral control outlines tinted from the current theme's primary text color. They are clearer on white surfaces while remaining balanced in dark mode.
+- 主要操作按钮统一到 36px 高、14px 字号，小按钮保持 28px 高、12px 字号；中性按钮文字改用主文字色，关闭按钮保留 32px 例外。
+  Aligned primary action buttons to 36px height and 14px text, with compact buttons at 28px and 12px. Neutral button text now uses the primary label color; the close button keeps its 32px exception.
+- 评估后保留带主题强调色的浏览器原生复选框；它在浅色、深色和右侧栏中显示清楚，避免替换自绘控件带来的键盘与可访问性风险。
+  Kept native theme-accented checkboxes after review. They remain clear in light, dark, and right-rail layouts without introducing extra keyboard or accessibility risk from a custom control.
+
 ## [1.0.2] - 2026-12-29
 
 ### 变更 / Changed
@@ -94,7 +105,8 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 - 本版本未附开源许可证（`UNLICENSED`）。
   No open-source license is attached to this release (`UNLICENSED`).
 
-[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.3
 [1.0.2]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.2
 [1.0.1]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.1
 [1.0.0]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.0
