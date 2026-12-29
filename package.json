@@ -1,0 +1,60 @@
+{
+  "name": "@boomkaca/dsh-recycle-bin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A local-first recycle bin for DSH conversations with 72-hour recovery and explicit file cleanup consent.",
+  "author": "BoomKaca",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BoomKaca/dsh-recycle-bin.git"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "recycle-bin",
+    "trash",
+    "conversation-cleanup"
+  ],
+  "engines": {
+    "dsh": "^0.4.0-rc.1",
+    "node": ">=22.3.0"
+  },
+  "scripts": {
+    "test": "node --test tests/service.test.mjs",
+    "check": "node --check index.js && node --check client.js && node --check lib/files.js && node --check lib/history.js && node --check lib/scanner.js && node --check lib/service.js && node --check lib/store.js && node --check lib/watch.js"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}

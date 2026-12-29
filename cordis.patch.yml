@@ -1,0 +1,3 @@
+- insert:
+    - id: chat-recycle-bin
+      name: "@boomkaca/dsh-recycle-bin"

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="回收站 / Recycle bin">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="6" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2b8a78"/>
+      <stop offset="1" stop-color="#1d5e72"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="17" fill="url(#bg)"/>
+  <path d="M19 23h26M27 23v-5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v5" fill="none" stroke="#f4fffc" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M23 24l1.8 23a3 3 0 0 0 3 2.7h8.4a3 3 0 0 0 3-2.7L41 24" fill="none" stroke="#f4fffc" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M28.5 31v11M35.5 31v11" fill="none" stroke="#f4fffc" stroke-width="3" stroke-linecap="round" opacity=".82"/>
+  <circle cx="48.5" cy="16.5" r="5.5" fill="#bff5df"/>
+  <path d="M46.3 16.8l1.5 1.5 2.8-3" fill="none" stroke="#1d5e72" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
