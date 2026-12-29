@@ -6,6 +6,36 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-29
+
+### 修复 / Fixed
+
+- **严格限制文件索引范围**：候选必须位于会话实际使用过的工作目录内；消息、工具输出、读取参数或命令中出现的目录外路径、DSH 数据目录（`.dsh` / `DSH_HOME`）、依赖目录与系统程序路径全部丢弃。
+  **Strict file-index scope**: candidates must be inside a directory actually used by the session. Outside paths from messages, tool output, read arguments, or commands, DSH data (`.dsh` / `DSH_HOME`), dependency folders, and system executable paths are discarded.
+- **默认只选择生成证据**：仅显式写入／补丁目标、工作区变更和运行期监听捕获默认勾选。读取、命令引用、工具输出、会话文本及时间窗推测全部标记“需确认”且默认不勾选。
+  **Generation-evidence defaults**: only explicit write/patch targets, workspace changes, and runtime-watch captures are selected by default. Reads, command references, tool output, message text, and time-window guesses are marked **Needs review** and left unselected.
+- **不再解析写入内容**：通过写入／编辑工具保存的代码、文档或补丁正文中的路径不会被当作候选；补丁只解析显式的 `*** Add/Update/Delete File` 与 `*** Move to` 头。
+  **Written contents are not parsed**: paths inside code, documentation, or patch bodies saved by write/edit tools are no longer candidates. Patches only parse explicit `*** Add/Update/Delete File` and `*** Move to` headers.
+- 修复 1.0.0 中任意文本路径可能进入默认清理清单的问题，避免把工作目录外的程序或 DSH 运行数据误列为删除目标。
+  Fixed the 1.0.0 issue where arbitrary paths from text could enter the default cleanup list, preventing programs or DSH runtime data outside the working directory from becoming deletion targets.
+
+### 变更 / Changed
+
+- 新增 `includeReferencedFiles` 配置，默认 `false`。显式开启后才会把当前工作目录内的读取、命令引用、工具输出和消息提及作为扩展候选；扩展项仍需逐项确认且始终默认不勾选。
+  Added `includeReferencedFiles`, default `false`. When explicitly enabled, in-workspace reads, command references, tool output, and message mentions become extended candidates; they still require per-item review and remain unselected by default.
+- `.dsh` 加入监听、历史扫描和候选过滤的排除目录；写入内容不再参与路径扫描。
+  Added `.dsh` to watch, history-scan, and candidate exclusions; written file contents no longer participate in path scanning.
+
+### 安全 / Security
+
+- 1.0.0 的文件索引范围过宽，可能包含工作目录之外的任意绝对路径并默认选中。**请先升级到 1.0.1，不要继续使用 1.0.0 执行清理。**
+  1.0.0 indexed arbitrary absolute paths from tool output and messages, including paths outside the working directory, and could select them by default. **Upgrade to 1.0.1 before any cleanup; do not use 1.0.0 for deletion.**
+
+### 测试 / Tests
+
+- 回归测试增加到 25 项，新增严格工作目录边界、默认仅选择写入／监听产物、扩展引用需确认及写入内容不解析路径等覆盖。
+  Regression tests increased to 25, adding strict workspace boundaries, default write/watch-only selection, opt-in reference review, and non-parsing of written contents.
+
 ## [1.0.0] - 2026-12-29
 
 ### 新增 / Added
@@ -49,5 +79,6 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 - 本版本未附开源许可证（`UNLICENSED`）。
   No open-source license is attached to this release (`UNLICENSED`).
 
-[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.1
 [1.0.0]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.0

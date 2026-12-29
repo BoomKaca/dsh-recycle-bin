@@ -93,6 +93,7 @@ export async function apply(ctx, config = {}) {
   if (retentionHours < 72) throw new Error('保护期不能短于 72 小时')
   const retentionMs = retentionHours * HOUR
   const intervalMs = Math.max(1000, Number.isFinite(config.scanIntervalSeconds) ? config.scanIntervalSeconds * 1000 : 30_000)
+  const includeReferencedFiles = config.includeReferencedFiles === true
   const persistence = ctx.sessionPersistence
   const registry = ctx.workspaceRegistry
   const query = ctx.sessionQuery
@@ -198,6 +199,7 @@ export async function apply(ctx, config = {}) {
     scanner: { scanCandidates },
     retentionMs,
     logger,
+    includeReferencedFiles,
   })
   await service.init()
   const watchers = new WorkspaceWatchRegistry({

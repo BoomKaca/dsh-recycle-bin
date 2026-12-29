@@ -8,7 +8,7 @@ A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary convers
 
 ## Version and compatibility
 
-- Current release: **v1.0.0** (2026-12-29)
+- Current release: **v1.0.1** (2026-12-29), first patch for file-index scope
 - Display name: **回收站** / Recycle bin
 - Package: `@boomkaca/dsh-recycle-bin`
 - DSH plugin ID: `chat-recycle-bin`
@@ -20,11 +20,13 @@ A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary convers
 
 - **72-hour protection**: keeps the complete conversations, workspace membership, archive/pin state, and list order. Restore within the window; after expiry the Host cleans up automatically, including catch-up work after a restart.
 - **Archived conversations**: lists DSH-archived conversations separately. They do not expire on their own; the countdown starts only after moving one into the bin.
-- **Three-layer file discovery**
-  - Conversation history: existing paths written, read, referenced in commands, shown in tool output, mentioned in messages, and captured workspace changes.
+- **Default file discovery**
+  - Write products: explicit write, edit, and patch targets from tool arguments, plus workspace changes captured by DSH.
   - Runtime watch: during active turns, records newly created or modified files and empty subdirectories in the session working directory. VCS and dependency folders and symlinks are excluded.
   - Historical time window: for older conversations without runtime captures, scans entries whose modification time falls inside the actual turn windows with a 2-minute margin on both sides.
-- **Conservative defaults**: reliable candidates from history, workspace changes, and runtime watch are selected by default. Time-window guesses are marked **Needs review** and are **not selected by default**.
+  - **Strict working-directory boundary**: every candidate must be inside the group's actual working directory. Paths outside it, even when mentioned in messages, tool output, or commands, are discarded. DSH data such as `.dsh`, dependency folders, and system executables are never indexed.
+- **Conservative defaults**: only write products, workspace changes, and runtime-watch captures are selected by default. Time-window guesses and anything without generation evidence are marked **Needs review** and **not selected**.
+- **Optional extended index**: read paths, command references, tool output, and files mentioned in messages are ignored by default. Set `includeReferencedFiles` to opt in; extended items remain inside the working directory, marked **Needs review**, and unselected.
 - **Safe cleanup**
   - Deletes only the original path confirmed at consent time. Moved or renamed originals are not chased; copies elsewhere remain untouched.
   - A file that changed in content, time, identity, or type since consent is not deleted automatically; it becomes a review task.
@@ -62,7 +64,7 @@ Update from the same source when a new release is published. Recycle-bin data is
 ## Usage
 
 1. Click **Move to trash** from a conversation row, the current conversation header, or the bin's **Archived** list.
-2. Review the conversation and candidate files. Reliable items are selected by default. Items marked **Time-window guess** and **Needs review** are unselected until you choose them.
+2. Review the conversation and candidate files. Only items confirmed by writes, workspace changes, or runtime watch are selected by default. Everything else is marked **Needs review** and must be selected explicitly.
 3. Use **Open location** to inspect an original path in the system file manager. Confirming starts the 72-hour protection period.
 4. During protection, open the wide panel from **Recycle bin** at the bottom of the left sidebar, or open the **Recycle bin** tab manually from the right-rail `+` menu. Clicking the left entry again closes the wide panel; the header also has a close button.
 5. Restore conversations, adjust which files follow the conversation, clean immediately, or wait for expiry. Immediate cleanup requires a second confirmation.
@@ -75,14 +77,15 @@ Update from the same source when a new release is published. Recycle-bin data is
 
 ## File discovery scope
 
-Candidates come from conversation history, the runtime watcher, and historical time windows. All three layers are checked against current filesystem state:
+Default candidates come only from explicit write targets, workspace changes, the active-turn watcher, and historical time windows. Every result first passes the working-directory boundary, then current filesystem state:
 
 - Only existing regular files or empty directories are listed.
 - Symlinks, directory junctions, and special files are skipped.
-- `.git`, `.hg`, `.svn`, `node_modules`, `.venv`, `venv`, and `__pycache__` are excluded from watching or scanning.
+- `.git`, `.hg`, `.svn`, `node_modules`, `.venv`, `venv`, `__pycache__`, and DSH's `.dsh` data are excluded from watching, scanning, and candidate output.
 - Historical scans inspect at most 20,000 entries per window. A preview returns at most 5,000 candidates and reports truncation in the UI.
+- File contents written by a tool are never parsed as path lists. A path appearing inside code or documentation is not indexed because of that content.
 
-**Files moved outside the session working directory are not discovered or cleaned.** The plugin does not scan script outputs, temp directories, or other disk locations outside that working directory, and it does not follow a cut-and-moved original to its new path.
+**No path outside the working directory can become a candidate.** It is discarded even when it appears in messages, read arguments, commands, or tool output. The plugin does not scan script outputs, temp directories, system folders, or other disk locations outside the working directory, and it does not follow a cut-and-moved original.
 
 ## Safety model
 
@@ -114,16 +117,19 @@ Optional plugin-row settings; defaults suit most users:
 config:
   retentionHours: 72
   scanIntervalSeconds: 30
+  includeReferencedFiles: false
 ```
 
 - `retentionHours`: protection length in hours. Default `72`; minimum `72`.
 - `scanIntervalSeconds`: expiry check interval in seconds. Default `30`; minimum `1`.
+- `includeReferencedFiles`: whether to list in-workspace files that were only read, referenced in commands, shown in tool output, or mentioned in messages. Default `false`. When enabled they remain **Needs review**, unselected, and paths outside the working directory are still discarded.
 
 ## Known limitations
 
 - Without runtime captures, old conversations are only guessed from time windows and may include files produced by other programs or manual work at the same time.
 - Changes while DSH is closed, files outside the working directory, temp-directory outputs, and uploaded attachments are outside automatic discovery.
 - Time-window guesses stay unselected by default. The plugin cannot decide whether an uncertain file should be deleted for you.
+- Read-only or merely referenced files are not indexed by default. Enable `includeReferencedFiles` explicitly if you need those candidates and review them one by one.
 - Very large directories can hit scan or candidate limits; the UI reports truncation.
 - This release is not verified on other DSH versions or on macOS/Linux.
 
@@ -136,7 +142,7 @@ npm run check
 npm test
 ```
 
-`tests/service.test.mjs` contains 23 isolated tests covering restore, the 72-hour boundary, archive state, moved/copied/edited files, shared paths, empty-directory pruning, immediate-cleanup tokens, running conversations, conflict safety, crash recovery, expired candidates, log clearing, time-window defaults, runtime-watch persistence, excluded folders, and native recursive filesystem watching.
+`tests/service.test.mjs` contains 25 isolated tests covering restore, the 72-hour boundary, archive state, moved/copied/edited files, shared paths, empty-directory pruning, immediate-cleanup tokens, running conversations, conflict safety, crash recovery, expired candidates, log clearing, strict working-directory boundaries, default write/watch-only selection, opt-in reference review, time-window defaults, runtime-watch persistence, excluded folders, and native recursive filesystem watching.
 
 For behavior, boundaries, and UI details, see the [English user guide](docs/DETAIL.md) or the [Chinese guide](docs/DETAIL.zh.md).
 

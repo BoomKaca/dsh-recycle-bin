@@ -4,7 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 1.0.x | Yes / 是 |
+| 1.0.1+ | Yes / 是 |
+| 1.0.0 | No / 否 |
 | < 1.0.0 | No / 否 |
 
 ## Reporting a vulnerability / 报告安全问题
@@ -37,3 +38,9 @@ If the repository is made public, Git commit metadata is public too. Commits in 
 - Conversation snapshots are stored locally under the active DSH Profile. They contain conversation content, titles, workspace metadata, and file paths and are not additionally encrypted.
 - File cleanup is governed by explicit consent, original-path verification, fingerprint checks, shared-selection protection, and non-recursive folder removal. Permanent deletion is not secure erasure.
 - Backups, sync tools, filesystem copies, and external programs are outside the plugin's control.
+
+## 1.0.0 indexing defect / 1.0.0 索引缺陷
+
+Version 1.0.0 could index arbitrary absolute paths mentioned in tool output or session messages, including paths outside the conversation working directory, and could select them by default. Upgrade to 1.0.1 or newer before running any cleanup. Version 1.0.1 enforces the working-directory boundary, excludes DSH and dependency data, and selects only explicit write targets, workspace changes, and runtime-watch captures by default.
+
+1.0.0 会把工具输出或会话消息中出现的任意绝对路径列入索引，可能越过会话工作目录并默认选中。**在执行任何清理前，请先升级到 1.0.1 或更高版本。** 1.0.1 强制限制工作目录边界、排除 DSH 与依赖数据，并只默认选择显式写入目标、工作区变更和运行期监听捕获。

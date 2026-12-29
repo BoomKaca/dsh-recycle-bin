@@ -95,14 +95,14 @@ class FakeDsh {
   }
 }
 
-async function fixture() {
+async function fixture(options = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'dsh-chat-recycle-bin-'))
   const work = path.join(root, 'work')
   await mkdir(work, { recursive: true })
   const dsh = new FakeDsh()
   const store = new TrashStore(path.join(root, 'data'))
   let now = Date.now()
-  const service = new RecycleService({ store, dsh, scanner: { scanCandidates }, clock: () => now, retentionMs: 72 * HOUR, logger: { info() {}, warn() {} } })
+  const service = new RecycleService({ store, dsh, scanner: { scanCandidates }, clock: () => now, retentionMs: 72 * HOUR, logger: { info() {}, warn() {} }, includeReferencedFiles: options.includeReferencedFiles === true })
   await service.init()
   return {
     root, work, dsh, store, service,
@@ -121,8 +121,8 @@ async function write(target, content) {
   await writeFile(target, content)
 }
 
-test('lists legacy tool-history files, scripts and empty directories as unselected candidates', async () => {
-  const f = await fixture()
+test('extended discovery lists reads, command references and message mentions as uncertain candidates', async () => {
+  const f = await fixture({ includeReferencedFiles: true })
   try {
     const summary = path.join(f.work, 'report', 'summary.md')
     const script = path.join(f.work, 'scripts', 'gen.js')
@@ -150,6 +150,73 @@ test('lists legacy tool-history files, scripts and empty directories as unselect
     assert.ok(preview.candidates.every((candidate) => !candidate.selected))
     const summaryCandidate = preview.candidates.find((candidate) => candidate.path === summary)
     assert.ok(summaryCandidate.evidenceLabels.some((label) => label.includes('写入')))
+    assert.equal(summaryCandidate.uncertain, false)
+    assert.equal(summaryCandidate.defaultSelected, true)
+    for (const referenced of [script, notes, empty]) {
+      const candidate = preview.candidates.find((item) => item.path === referenced)
+      assert.equal(candidate.uncertain, true)
+      assert.equal(candidate.defaultSelected, false)
+    }
+  } finally { await f.cleanup() }
+})
+
+test('default discovery keeps only generated workspace files and rejects every outside reference', async () => {
+  const f = await fixture()
+  try {
+    const generated = path.join(f.work, 'generated.txt')
+    const existing = path.join(f.work, 'existing.md')
+    const outside = path.join(f.root, 'outside-app.exe')
+    const dshInternal = path.join(f.work, '.dsh', 'profile-state.json')
+    await write(generated, 'generated')
+    await write(existing, 'existing')
+    await write(outside, 'outside')
+    await write(dshInternal, '{}')
+    f.dsh.addSession('s1', {
+      cwd: f.work,
+      events: [
+        { type: 'user/message', seq: 0, time: 0, data: { content: [{ type: 'text', text: `检查 ${outside} 和 C:\\Windows\\explorer.exe，再读取 ${existing}` }] } },
+        ...toolCall(1, 'write', { path: generated, content: `参见 ${outside} 和 ${existing}` }, f.work),
+        ...toolCall(2, 'write', { path: outside, content: 'outside write' }, f.work),
+        ...toolCall(3, 'write', { path: dshInternal, content: '{}' }, f.work),
+        ...toolCall(4, 'read', { path: existing }, f.work),
+        ...toolCall(5, 'bash', { command: `"C:\\Windows\\explorer.exe" ${existing} ${outside}` }, f.work),
+        { type: 'tool/result', seq: 6, time: 6, data: { message: { content: [{ type: 'text', text: `Wrote ${outside}; mentioned C:\\Windows\\explorer.exe` }] } } },
+      ],
+    })
+    const preview = await f.service.previewTrash('s1')
+    assert.deepEqual(preview.candidates.map((candidate) => candidate.path), [generated])
+    const candidate = preview.candidates[0]
+    assert.equal(candidate.uncertain, false)
+    assert.equal(candidate.defaultSelected, true)
+    assert.ok(candidate.evidenceLabels.includes('对话写入或修改'))
+  } finally { await f.cleanup() }
+})
+
+test('extended reference discovery still rejects outside and DSH-internal paths', async () => {
+  const f = await fixture({ includeReferencedFiles: true })
+  try {
+    const existing = path.join(f.work, 'existing.md')
+    const outside = path.join(f.root, 'outside-app.exe')
+    const dshInternal = path.join(f.work, '.dsh', 'profile-state.json')
+    await write(existing, 'existing')
+    await write(outside, 'outside')
+    await write(dshInternal, '{}')
+    f.dsh.addSession('s1', {
+      cwd: f.work,
+      events: [
+        { type: 'user/message', seq: 0, time: 0, data: { content: [{ type: 'text', text: `检查 ${outside}、C:\\Windows\\explorer.exe 和 ${existing}` }] } },
+        ...toolCall(1, 'read', { path: existing }, f.work),
+        ...toolCall(2, 'read', { path: outside }, f.work),
+        ...toolCall(3, 'read', { path: dshInternal }, f.work),
+        ...toolCall(4, 'bash', { command: `"C:\\Windows\\explorer.exe" ${existing} ${outside}` }, f.work),
+        { type: 'tool/result', seq: 5, time: 5, data: { message: { content: [{ type: 'text', text: `Wrote ${outside}; mentioned C:\\Windows\\explorer.exe` }] } } },
+      ],
+    })
+    const preview = await f.service.previewTrash('s1')
+    assert.deepEqual(preview.candidates.map((candidate) => candidate.path), [existing])
+    assert.equal(preview.candidates[0].uncertain, true)
+    assert.equal(preview.candidates[0].defaultSelected, false)
+    assert.ok(preview.candidates[0].evidenceLabels.includes('对话读取'))
   } finally { await f.cleanup() }
 })
 
@@ -399,8 +466,8 @@ test('missing selected paths are excluded from cleanable counts and never treate
   } finally { await f.cleanup() }
 })
 
-test('an empty directory mentioned in the conversation is removable, while a non-empty directory is never recursively deleted', async () => {
-  const f = await fixture()
+test('an empty directory mentioned in the conversation is removable in extended mode, while a non-empty directory is never recursively deleted', async () => {
+  const f = await fixture({ includeReferencedFiles: true })
   try {
     const empty = path.join(f.work, 'out', 'empty-out')
     const nonempty = path.join(f.work, 'out', 'nonempty-out')
@@ -414,6 +481,7 @@ test('an empty directory mentioned in the conversation is removable, while a non
     assert.ok(preview.candidates.some((candidate) => candidate.path === empty && candidate.kind === 'dir'))
     assert.ok(!preview.candidates.some((candidate) => candidate.path === nonempty))
     const id = preview.candidates.find((candidate) => candidate.path === empty).id
+    assert.equal(preview.candidates.find((candidate) => candidate.path === empty).defaultSelected, false)
     const entry = await f.service.commitTrash({ previewId: preview.previewId, selectedIds: [id] })
     const prepared = await f.service.preparePurge({ entryIds: [entry.id] })
     const result = await f.service.purgeWithToken(prepared.token)
