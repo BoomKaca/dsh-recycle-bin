@@ -364,11 +364,11 @@ test('immediate purge needs a fresh one-time confirmation token; unselected file
     f.dsh.addSession('s1', { cwd: f.work, events: toolCall(1, 'write', { path: file }, f.work) })
     const preview = await f.service.previewTrash('s1')
     const entry = await f.service.commitTrash({ previewId: preview.previewId, selectedIds: [] })
-    await assert.rejects(f.service.purgeWithToken('fake'), /二次确认/)
+    await assert.rejects(f.service.purgeWithToken('fake'), /确认已过期/)
     const prepared = await f.service.preparePurge({ entryIds: [entry.id] })
-    await assert.rejects(f.service.purgeWithToken(prepared.token + 'x'), /二次确认/)
+    await assert.rejects(f.service.purgeWithToken(prepared.token + 'x'), /确认已过期/)
     await f.service.purgeWithToken(prepared.token)
-    await assert.rejects(f.service.purgeWithToken(prepared.token), /二次确认/)
+    await assert.rejects(f.service.purgeWithToken(prepared.token), /确认已过期/)
     assert.equal(await readFile(file, 'utf8'), 'keep')
     assert.equal(await f.store.readMeta(entry.id), undefined)
   } finally { await f.cleanup() }
@@ -382,7 +382,7 @@ test('running conversations and child conversations with a live parent cannot be
     await assert.rejects(f.service.previewTrash('running'), /正在运行/)
     f.dsh.addSession('parent', { cwd: f.work })
     f.dsh.addSession('child', { cwd: f.work, parentSession: 'parent', origin: 'subagent' })
-    await assert.rejects(f.service.previewTrash('child'), /父对话/)
+    await assert.rejects(f.service.previewTrash('child'), /主对话/)
     assert.ok(f.dsh.sessions.has('running'))
     assert.ok(f.dsh.sessions.has('parent'))
   } finally { await f.cleanup() }
@@ -521,7 +521,7 @@ test('a preview confirmation is invalidated when a selected file changes before 
     const preview = await f.service.previewTrash('s1')
     const id = preview.candidates.find((candidate) => candidate.path === file).id
     await write(file, 'after preview')
-    await assert.rejects(f.service.commitTrash({ previewId: preview.previewId, selectedIds: [id] }), /发生变化/)
+    await assert.rejects(f.service.commitTrash({ previewId: preview.previewId, selectedIds: [id] }), /发生了变化/)
     assert.ok(f.dsh.sessions.has('s1'))
     assert.equal(await readFile(file, 'utf8'), 'after preview')
     assert.equal((await f.store.listEntryIds()).length, 0)
@@ -591,7 +591,7 @@ test('live conversation writer release targets only the exact Agent lifecycle ef
   const runtime = { fibers: [{ _disposables: [makeEffect('agentLoop.lifecycle(other)', 'other')] }, { _disposables: [] }] }
   const registry = { values: () => [runtime] }
   const agents = { get: (id) => live.get(id) }
-  await assert.rejects(releaseAgentLifecycle(registry, agents, 's1'), /无法安全释放/)
+  await assert.rejects(releaseAgentLifecycle(registry, agents, 's1'), /无法释放/)
   runtime.fibers[1]._disposables.push(makeEffect('agentLoop.lifecycle(s1)', 's1'))
   assert.equal(await releaseAgentLifecycle(registry, agents, 's1'), true)
   assert.deepEqual(disposed, ['agentLoop.lifecycle(s1)'])

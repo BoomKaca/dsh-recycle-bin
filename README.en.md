@@ -2,13 +2,13 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary conversations and their potentially related script outputs into a recoverable bin: **72 hours of protection, full conversation restoration, and file/folder cleanup only after your explicit selection**.
+A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary conversations and their potentially related script outputs into a recoverable bin: **kept for 72 hours, full conversation restoration, and file/folder deletion only after your explicit selection**.
 
 > Unofficial community plugin. Not affiliated with or endorsed by DeepSeek. This release is developed and tested against **DSH 0.4.0-rc.1**.
 
 ## Version and compatibility
 
-- Current release: **v1.0.1** (2026-12-29), first patch for file-index scope
+- Current release: **v1.0.2** (2026-12-29), patch clarifying interface wording and messages
 - Display name: **回收站** / Recycle bin
 - Package: `@boomkaca/dsh-recycle-bin`
 - DSH plugin ID: `chat-recycle-bin`
@@ -18,23 +18,23 @@ A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary convers
 
 ## Features
 
-- **72-hour protection**: keeps the complete conversations, workspace membership, archive/pin state, and list order. Restore within the window; after expiry the Host cleans up automatically, including catch-up work after a restart.
+- **Recoverable for 72 hours**: keeps the complete conversations, workspace membership, archive/pin state, and list order. Restore within that window; after expiry DSH deletes them permanently, including catch-up work after a restart.
 - **Archived conversations**: lists DSH-archived conversations separately. They do not expire on their own; the countdown starts only after moving one into the bin.
 - **Default file discovery**
   - Write products: explicit write, edit, and patch targets from tool arguments, plus workspace changes captured by DSH.
   - Runtime watch: during active turns, records newly created or modified files and empty subdirectories in the session working directory. VCS and dependency folders and symlinks are excluded.
   - Historical time window: for older conversations without runtime captures, scans entries whose modification time falls inside the actual turn windows with a 2-minute margin on both sides.
   - **Strict working-directory boundary**: every candidate must be inside the group's actual working directory. Paths outside it, even when mentioned in messages, tool output, or commands, are discarded. DSH data such as `.dsh`, dependency folders, and system executables are never indexed.
-- **Conservative defaults**: only write products, workspace changes, and runtime-watch captures are selected by default. Time-window guesses and anything without generation evidence are marked **Needs review** and **not selected**.
+- **Conservative defaults**: only write products, workspace changes, and runtime-watch captures are selected by default. Files inferred only from modification times, and anything without generation evidence, are not selected and are marked **Needs review** in the interface.
 - **Optional extended index**: read paths, command references, tool output, and files mentioned in messages are ignored by default. Set `includeReferencedFiles` to opt in; extended items remain inside the working directory, marked **Needs review**, and unselected.
-- **Safe cleanup**
+- **Safe deletion**
   - Deletes only the original path confirmed at consent time. Moved or renamed originals are not chased; copies elsewhere remain untouched.
   - A file that changed in content, time, identity, or type since consent is not deleted automatically; it becomes a review task.
   - A shared path still selected by another recycle-bin entry is retained.
   - Directories are never deleted recursively. Only empty directories are removed; the workspace root is protected.
-- **Immediate permanent cleanup**: requires a fresh one-time summary token and a second confirmation. Tokens expire after two minutes and cannot be reused.
-- **Management**: search, counts, batch restore/purge, per-item consent, remaining time, retry for failures, activity log, and log clearing.
-- **Native DSH interface**: wide global panel and a narrow in-conversation rail; neutral surfaces, hairline borders, underline tabs, capsule summaries, and status tags. Green restores, red warns for destructive cleanup, amber asks for review, and native DSH information blue reveals locations.
+- **Permanent deletion**: skips the remaining wait. You first see a one-time confirmation summary, and deletion runs only after you confirm. Confirmations expire after two minutes and cannot be reused.
+- **Management**: search, counts, batch restore/permanent deletion, per-item selection, remaining time, retry for failures, activity log, and log clearing.
+- **Native DSH interface**: wide global panel and a narrow in-conversation rail; neutral surfaces, hairline borders, underline tabs, capsule summaries, and status tags. Green restores, red means permanent deletion, amber asks for review, and native DSH information blue reveals locations.
 
 ## Installation
 
@@ -42,7 +42,7 @@ A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary convers
 
 1. Download `dsh-recycle-bin-<version>.zip` from the repository **Releases** page and extract it.
 2. In DSH open **Plugins**, choose **Add plugin** → **Install a third-party plugin**.
-3. Enter the absolute path of the extracted directory in **Package name or address**, for example `D:\Tools\dsh-recycle-bin-1.0.0`.
+3. Enter the absolute path of the extracted directory in **Package name or address**, for example `D:\Tools\dsh-recycle-bin-1.0.2`.
 4. Confirm the install and enable **Recycle bin** in the plugin list. Refresh DSH once if the interface does not update immediately.
 
 When the repository is accessible, its URL may also be used as the source:
@@ -63,17 +63,17 @@ Update from the same source when a new release is published. Recycle-bin data is
 
 ## Usage
 
-1. Click **Move to trash** from a conversation row, the current conversation header, or the bin's **Archived** list.
-2. Review the conversation and candidate files. Only items confirmed by writes, workspace changes, or runtime watch are selected by default. Everything else is marked **Needs review** and must be selected explicitly.
-3. Use **Open location** to inspect an original path in the system file manager. Confirming starts the 72-hour protection period.
-4. During protection, open the wide panel from **Recycle bin** at the bottom of the left sidebar, or open the **Recycle bin** tab manually from the right-rail `+` menu. Clicking the left entry again closes the wide panel; the header also has a close button.
-5. Restore conversations, adjust which files follow the conversation, clean immediately, or wait for expiry. Immediate cleanup requires a second confirmation.
+1. Click **Move to recycle bin** from a conversation row, the current conversation header, or the bin's **Archived** list.
+2. Review the conversation and candidate files. Only files written in the conversation or changed while it was running are selected by default. Other files are not selected; items marked **Needs review** must be selected explicitly.
+3. Use **Open location** to inspect an original path in the system file manager. Confirming starts the 72-hour retention window.
+4. During that window, open the wide panel from **Recycle bin** at the bottom of the left sidebar, or open the **Recycle bin** tab manually from the right-rail `+` menu. Clicking the left entry again closes the wide panel; the header also has a close button.
+5. Restore conversations, adjust which files will be deleted, delete permanently, or wait for expiry. Permanent deletion shows a confirmation summary first.
 
 ### Entry points
 
 - **Left-bottom Recycle bin**: toggles the wide global panel for management. Click again to close.
 - **Right-rail Recycle bin tab**: opened manually when you need to review a conversation. Closing removes only this tab and leaves other DSH right-rail tabs intact.
-- **Conversation row and header**: provide Move to trash and open the preview before anything is moved.
+- **Conversation row and header**: provide Move to recycle bin and open the preview before anything is moved.
 
 ## File discovery scope
 
@@ -90,11 +90,11 @@ Default candidates come only from explicit write targets, workspace changes, the
 ## Safety model
 
 - Moving to the bin stores a snapshot and hides the conversation from DSH lists; it does not immediately delete files.
-- Only explicitly selected files enter deletion at expiry or immediate cleanup.
+- Only explicitly selected files enter deletion at expiry or when you choose permanent deletion.
 - Before deletion, file identity, type, size, and timestamps are checked again. Changes become review tasks instead of automatic deletion.
 - Shared paths are retained while another recycle-bin entry still selects them.
 - Directories are never deleted recursively; only empty directories are removed, stopping at the workspace root.
-- Immediate cleanup requires a one-time token and a second confirmation. Tokens expire and cannot be reused.
+- Permanent deletion requires a one-time confirmation token and a confirmation summary. Tokens expire and cannot be reused.
 - Restore never overwrites a conflicting conversation. If the original workspace is gone, a directory-matched workspace is used when available and the result is reported.
 
 ## Privacy and data
@@ -102,9 +102,9 @@ Default candidates come only from explicit write targets, workspace changes, the
 - The plugin runs **only on this machine**. It makes no network requests and does not upload conversations, file paths, or snapshots.
 - Recycle-bin data lives under the current Profile's `plugin-data/chat-recycle-bin`:
   - `state.json`: activity log, pending tasks, and captured-file index.
-  - `entries/<id>/meta.json` and `snapshot.json`: complete local snapshots and cleanup selections.
+  - `entries/<id>/meta.json` and `snapshot.json`: complete local snapshots and deletion selections.
 - Snapshots are not additionally encrypted. They contain conversation content, titles, workspace metadata, and file paths; protect them like DSH sessions.
-- The plugin does not control copies retained by backups, sync tools, the filesystem, or other applications. Permanent cleanup is not secure erasure.
+- The plugin does not control copies retained by backups, sync tools, the filesystem, or other applications. Permanent deletion is not secure erasure.
 - Attachments uploaded to a conversation are outside the candidate-file scope.
 
 **Public repository warning**: the source repository contains no Profile, recycle-bin snapshots, logs, or local machine paths. Never commit `plugin-data`, `state.json`, screenshots of real conversations, or debug output. If the repository is made public, Git commit author names and email addresses also become public. The commits in this repository use the author identity `BoomKaca <101821782+BoomKaca@users.noreply.github.com>` as requested.
@@ -120,7 +120,7 @@ config:
   includeReferencedFiles: false
 ```
 
-- `retentionHours`: protection length in hours. Default `72`; minimum `72`.
+- `retentionHours`: retention window in hours. Default `72`; minimum `72`.
 - `scanIntervalSeconds`: expiry check interval in seconds. Default `30`; minimum `1`.
 - `includeReferencedFiles`: whether to list in-workspace files that were only read, referenced in commands, shown in tool output, or mentioned in messages. Default `false`. When enabled they remain **Needs review**, unselected, and paths outside the working directory are still discarded.
 
@@ -128,7 +128,7 @@ config:
 
 - Without runtime captures, old conversations are only guessed from time windows and may include files produced by other programs or manual work at the same time.
 - Changes while DSH is closed, files outside the working directory, temp-directory outputs, and uploaded attachments are outside automatic discovery.
-- Time-window guesses stay unselected by default. The plugin cannot decide whether an uncertain file should be deleted for you.
+- Files inferred only from modification times stay unselected by default. The plugin cannot decide whether an uncertain file should be deleted for you.
 - Read-only or merely referenced files are not indexed by default. Enable `includeReferencedFiles` explicitly if you need those candidates and review them one by one.
 - Very large directories can hit scan or candidate limits; the UI reports truncation.
 - This release is not verified on other DSH versions or on macOS/Linux.
@@ -142,7 +142,7 @@ npm run check
 npm test
 ```
 
-`tests/service.test.mjs` contains 25 isolated tests covering restore, the 72-hour boundary, archive state, moved/copied/edited files, shared paths, empty-directory pruning, immediate-cleanup tokens, running conversations, conflict safety, crash recovery, expired candidates, log clearing, strict working-directory boundaries, default write/watch-only selection, opt-in reference review, time-window defaults, runtime-watch persistence, excluded folders, and native recursive filesystem watching.
+`tests/service.test.mjs` contains 25 isolated tests covering restore, the 72-hour boundary, archive state, moved/copied/edited files, shared paths, empty-directory pruning, immediate-deletion tokens, running conversations, conflict safety, crash recovery, expired candidates, log clearing, strict working-directory boundaries, default write/watch-only selection, opt-in reference review, time-window defaults, runtime-watch persistence, excluded folders, and native recursive filesystem watching.
 
 For behavior, boundaries, and UI details, see the [English user guide](docs/DETAIL.md) or the [Chinese guide](docs/DETAIL.zh.md).
 

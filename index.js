@@ -28,7 +28,7 @@ async function readBody(req) {
   let bytes = 0
   for await (const chunk of req) {
     bytes += chunk.length
-    if (bytes > 512 * 1024) throw new Error('请求内容过大')
+    if (bytes > 512 * 1024) throw new Error('请求内容过大。')
     chunks.push(chunk)
   }
   if (bytes === 0) return {}
@@ -36,7 +36,7 @@ async function readBody(req) {
     const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
     return parsed && typeof parsed === 'object' ? parsed : {}
   } catch {
-    throw new Error('请求格式无效')
+    throw new Error('请求格式无效。')
   }
 }
 
@@ -78,19 +78,19 @@ export async function releaseAgentLifecycle(registry, agents, id) {
       for (const dispose of fiber._disposables || []) {
         if (typeof dispose === 'function' && dispose[effectSymbol]?.label === label) {
           await dispose()
-          if (agents.get(id)) throw new Error('对话写句柄未能释放')
+          if (agents.get(id)) throw new Error('对话的写入占用未能释放。')
           return true
         }
       }
     }
   }
-  throw new Error('无法安全释放该对话的写句柄，请关闭该对话或重启 DSH 后重试；对话与文件均未删除')
+  throw new Error('无法释放该对话的写入占用，请关闭该对话或重启 DSH 后重试；对话和文件均未删除。')
 }
 
 export async function apply(ctx, config = {}) {
   const logger = ctx.logger || console
   const retentionHours = Number.isFinite(config.retentionHours) ? config.retentionHours : 72
-  if (retentionHours < 72) throw new Error('保护期不能短于 72 小时')
+  if (retentionHours < 72) throw new Error('保留时间不能少于 72 小时。')
   const retentionMs = retentionHours * HOUR
   const intervalMs = Math.max(1000, Number.isFinite(config.scanIntervalSeconds) ? config.scanIntervalSeconds * 1000 : 30_000)
   const includeReferencedFiles = config.includeReferencedFiles === true
@@ -226,7 +226,7 @@ export async function apply(ctx, config = {}) {
         if (action === 'state' && req.method === 'GET') {
           return json(res, 200, { ok: true, data: await service.listState() })
         }
-        if (req.method !== 'POST') return json(res, 405, { ok: false, error: '不支持的请求方法' })
+        if (req.method !== 'POST') return json(res, 405, { ok: false, error: '不支持此请求方式。' })
         const body = await readBody(req)
         let data
         switch (action) {
@@ -268,12 +268,12 @@ export async function apply(ctx, config = {}) {
             data = await service.clearLogs()
             break
           default:
-            return json(res, 404, { ok: false, error: '未知操作' })
+            return json(res, 404, { ok: false, error: '未知操作。' })
         }
         return json(res, 200, { ok: true, data })
       } catch (error) {
         logger.warn?.(`[chat-recycle-bin] request failed: ${error?.message || error}`)
-        return json(res, 400, { ok: false, error: error?.message || '操作失败' })
+        return json(res, 400, { ok: false, error: error?.message || '操作失败。' })
       }
     },
   })

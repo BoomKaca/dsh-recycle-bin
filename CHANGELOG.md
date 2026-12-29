@@ -6,6 +6,21 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-29
+
+### 变更 / Changed
+
+- 统一中英文界面用词：文件状态改为“未修改”“有变化”“已不存在”“无法删除”，并在悬停提示中说明比较对象和不能删除的原因。
+  Unified Chinese and English status wording: files now show **Unchanged**, **Changed**, **No longer exists**, and **Cannot delete**, with hover hints explaining what is compared and why deletion is unavailable.
+- 来源标签改用常用表达；仅凭修改时间推测出的项目不再显示内部术语标签，只保留“需确认”。默认选择和空状态说明改为完整、易读的句子。
+  Replaced source tags with plain descriptions. Items inferred only from modification times no longer show the internal estimate label and are simply marked **Needs review**. Default-selection notes and empty states now use complete, readable sentences.
+- 永久删除流程统一使用“永久删除”“确认永久删除”“删除完成”；确认框不再显示与当前操作无关的保留期说明，并明确未勾选、发生变化、仍被其他条目选中的文件会保留。
+  Unified destructive actions around **Delete permanently**, **Confirm permanent deletion**, and **Deleted**. The confirmation dialog no longer shows an unrelated retention note and now makes clear that unchecked, changed, or still-shared files are kept.
+- 操作记录、恢复说明、待处理任务和错误提示同步改写，减少“快照”“句柄”“清理失败”等容易误解的内部用语。
+  Rewrote activity messages, restore notes, pending-task hints, and errors to remove internal terms that were easy to misread.
+- 多标题确认摘要与列表分隔符改为按当前语言显示；面板加载失败提示也支持中英文。
+  Localized the multi-title confirmation summary, list separators, and panel load-failure message.
+
 ## [1.0.1] - 2026-12-29
 
 ### 修复 / Fixed
@@ -79,6 +94,7 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 - 本版本未附开源许可证（`UNLICENSED`）。
   No open-source license is attached to this release (`UNLICENSED`).
 
-[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.2
 [1.0.1]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.1
 [1.0.0]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.0

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Recycle bin",
-    "description": "Adds a 72-hour recoverable recycle bin for DSH conversations, an archived-conversation list, and workspace-scoped discovery from explicit writes, a live directory watch, and conservative time-window guesses for old conversations.",
+    "description": "Adds a recycle bin that keeps DSH conversations recoverable for 72 hours, an archived-conversation list, and cleanup for files written or changed by a conversation.",
     "detail": "docs/DETAIL.md"
   }
 }
