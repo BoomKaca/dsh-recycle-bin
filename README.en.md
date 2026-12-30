@@ -8,7 +8,7 @@ A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary convers
 
 ## Version and compatibility
 
-- Current release: **v1.0.5** (2026-12-31), patch improving license, documentation, synthetic screenshots, and core-module comments
+- Current release: **v1.0.6** (2026-12-31), documentation patch adding third-party references and acknowledgements
 - Display name: **回收站** / Recycle bin
 - Package: `@boomkaca/dsh-recycle-bin`
 - DSH plugin ID: `chat-recycle-bin`
@@ -43,7 +43,7 @@ A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary convers
 
 1. Download `dsh-recycle-bin-<version>.zip` from the repository **Releases** page and extract it.
 2. In DSH open **Plugins**, choose **Add plugin** → **Install a third-party plugin**.
-3. Enter the absolute path of the extracted directory in **Package name or address**, for example `D:\Tools\dsh-recycle-bin-1.0.5`.
+3. Enter the absolute path of the extracted directory in **Package name or address**, for example `D:\Tools\dsh-recycle-bin-1.0.6`.
 4. Confirm the install and enable **Recycle bin** in the plugin list. Refresh DSH once if the interface does not update immediately.
 
 When the repository is accessible, its URL may also be used as the source:
@@ -207,6 +207,17 @@ For behavior, boundaries, and UI details, see the [English user guide](docs/DETA
 ## AI assistance
 
 AI was used to assist with code, tests, and documentation during development. All changes were reviewed and tested by a human, and the maintainer BoomKaca is responsible for the final content.
+
+## Acknowledgements
+
+This project relies on the following open interfaces, documentation, and conventions. Each actual reference is listed below without implying endorsement by its authors or official projects.
+
+- **DeepSeek Harness (DSH)**: maintained by the DeepSeek Harness team. Source: <https://github.com/deepseek-ai/deepseek-harness>. License: MIT. This project uses DSH public Host/Client extension points, service APIs, theme tokens, and official documentation, and references DSH's session deletion grouping and Agent lifecycle behavior. No DSH source code, icons, or documentation content are copied or bundled, and DSH itself is not modified. Thank you to the DeepSeek Harness team for its extension mechanisms, documentation, and tools. DSH names and related rights belong to their respective owners; this is an unofficial community plugin and is not affiliated with DeepSeek.
+- **Shields.io**: maintained by the badges/shields project and contributors. Source and documentation: <https://github.com/badges/shields>. License: Apache-2.0. The MIT badge at the top of the README is generated dynamically by shields.io and loaded by hotlink; no code or images are copied or bundled, and its content is not modified.
+- **Keep a Changelog**: created by Olivier Lacan and designed by Tyler Fortune. Documentation: <https://keepachangelog.com/en/1.1.0/>. Source: <https://github.com/olivierlacan/keep-a-changelog>. License: MIT. The CHANGELOG categories and format are based on this convention; the content is written for this project and updated per release. No code or icons are copied.
+- **Semantic Versioning 2.0.0**: created by Tom Preston-Werner. Specification: <https://semver.org/>. License: CC BY 3.0. This project follows its `MAJOR.MINOR.PATCH` versioning rules; no specification text or code is copied.
+
+Except for the references above, no other third-party plugins, code, assets, icons, or data sources are used or copied. The plugin icon, source code, tests, documentation, and UI screenshots are original to this project. Because no third-party code, assets, or data are copied or bundled, no separate `THIRD_PARTY_NOTICES.md` is required; the names and rights above remain with their respective owners.
 
 ## Repository layout
 

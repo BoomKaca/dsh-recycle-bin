@@ -1,6 +1,6 @@
 {
   "name": "@boomkaca/dsh-recycle-bin",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "type": "module",
   "description": "A local-first recycle bin for DSH conversations with 72-hour recovery and explicit file deletion consent.",

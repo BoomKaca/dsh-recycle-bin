@@ -6,6 +6,18 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-31
+
+### 文档 / Documentation
+
+- **第三方引用与致谢**：中英 README 新增致谢段，列明 DeepSeek Harness（DSH）公共扩展点与官方文档、shields.io 动态徽章、Keep a Changelog 与 Semantic Versioning 的维护者、来源、许可证、使用方式；明确本项目未复制或打包第三方代码、素材、图标或数据。
+  **Third-party references and acknowledgements**: both READMEs now include an acknowledgements section listing the maintainers, sources, licenses, and usage of DeepSeek Harness public extension points and official documentation, the shields.io badge service, Keep a Changelog, and Semantic Versioning. The notice also states that no third-party code, assets, icons, or data are copied or bundled.
+
+### 测试 / Tests
+
+- 本次仅更新文档和版本元数据；`npm run check` 通过，41 项隔离回归测试全部通过。
+  This release changes documentation and version metadata only. `npm run check` passes and all 41 isolated regression tests pass.
+
 ## [1.0.5] - 2026-12-31
 
 ### 变更 / Changed
@@ -154,7 +166,8 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 - 本版本未附开源许可证（`UNLICENSED`）。
   No open-source license is attached to this release (`UNLICENSED`).
 
-[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.5...HEAD
+[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.6...HEAD
+[1.0.6]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.6
 [1.0.5]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.5
 [1.0.4]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.4
 [1.0.3]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.3
