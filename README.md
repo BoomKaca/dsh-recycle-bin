@@ -8,7 +8,7 @@
 
 ## 版本与兼容性
 
-- 当前版本：**v1.0.6**（2026-12-31），补充第三方引用与致谢的文档补丁版本
+- 当前版本：**v1.0.7**（2026-12-31），精简并调整第三方致谢位置的文档补丁版本
 - 插件显示名：**回收站** / Recycle bin
 - 包名：`@boomkaca/dsh-recycle-bin`
 - DSH 插件 ID：`chat-recycle-bin`
@@ -43,7 +43,7 @@
 
 1. 在仓库的 **Releases** 页面下载对应版本的 `dsh-recycle-bin-<版本>.zip` 并解压。
 2. 打开 DSH 的 **插件** 页面，选择 **添加插件** → **安装第三方插件**。
-3. 在“包名或地址”中输入解压后目录的绝对路径，例如 `D:\Tools\dsh-recycle-bin-1.0.6`。
+3. 在“包名或地址”中输入解压后目录的绝对路径，例如 `D:\Tools\dsh-recycle-bin-1.0.7`。
 4. 按页面确认安装，回到插件列表启用 **回收站**。如果界面没有立即更新，刷新一次 DSH 页面。
 
 仓库可访问时，也可以在“包名或地址”中直接填写仓库地址 `https://github.com/BoomKaca/dsh-recycle-bin`。首次安装建议使用本地解压目录，便于核对版本。
@@ -204,17 +204,6 @@ npm test
 
 本项目在开发过程中使用 AI 辅助编写代码、测试与文档；所有改动均由人工审阅并运行测试，由维护者 BoomKaca 对最终内容负责。
 
-## 致谢
-
-本项目依托以下开放接口、文档和规范；这里按实际引用逐项说明，不暗示任何原作者或官方背书。
-
-- **DeepSeek Harness（DSH）**：由 DeepSeek Harness 团队维护，源码：<https://github.com/deepseek-ai/deepseek-harness>，许可证：MIT。本项目使用 DSH 的公共 Host/Client 扩展点、服务接口、主题令牌与官方文档，并参考 DSH 的会话删除分组和 Agent 生命周期行为；未复制或打包 DSH 源代码、图标或文档内容，也未修改 DSH 本身。感谢 DeepSeek Harness 团队在扩展机制、文档和工具方面的工作。DSH 名称及相关权利归其权利人所有；本项目为非官方社区插件，与 DeepSeek 官方无隶属关系。
-- **Shields.io**：由 badges/shields 项目及贡献者维护，源码与文档：<https://github.com/badges/shields>，许可证：Apache-2.0。README 顶部的 MIT 徽章通过 shields.io 动态生成并热链加载；本项目未复制或打包其代码或图像，也未修改其内容。
-- **Keep a Changelog**：作者 Olivier Lacan（设计 Tyler Fortune），文档：<https://keepachangelog.com/en/1.1.0/>，项目源码：<https://github.com/olivierlacan/keep-a-changelog>，许可证：MIT。CHANGELOG 的分类和格式基于该约定，内容由本项目自行编写并随版本更新；未复制其代码或图标。
-- **Semantic Versioning 2.0.0**：作者 Tom Preston-Werner，规范：<https://semver.org/>，许可证：CC BY 3.0。本项目采用其 `MAJOR.MINOR.PATCH` 版本规则；未复制规范正文或代码。
-
-除上述实际引用外，本项目未使用或复制其他第三方插件、作者代码、素材、图标或数据源；插件图标、源码、测试、文档与界面截图均为项目原创。由于未复制或打包第三方代码、素材或数据，本项目无需新增 `THIRD_PARTY_NOTICES.md`；上述名称与权利仍归其各自权利人所有。
-
 ## 目录结构
 
 ```text
@@ -242,6 +231,12 @@ icon.svg                 插件图标
 - **PATCH**：向后兼容的修复、文档和界面微调。
 
 维护步骤见 [发布流程](docs/RELEASING.md)。
+
+## 致谢
+
+- 感谢 DeepSeek Harness（DSH）平台与团队公开的扩展点、接口和官方文档（MIT，<https://github.com/deepseek-ai/deepseek-harness>）；本项目为非官方社区插件，不代表或暗示官方背书。
+- 其他实际参考：Shields.io 动态徽章（badges/shields，Apache-2.0，<https://shields.io/>）、Keep a Changelog（Olivier Lacan，MIT，<https://keepachangelog.com/>）与 Semantic Versioning 2.0.0（Tom Preston-Werner，CC BY 3.0，<https://semver.org/>）。
+- 本项目未复制或改编上述项目的代码或素材，因此无需单独的第三方许可文件。
 
 ## 许可证与安全披露
 

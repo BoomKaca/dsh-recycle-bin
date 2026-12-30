@@ -6,6 +6,18 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-31
+
+### 文档 / Documentation
+
+- 将中英致谢压缩为 3 条简短说明，并移动到许可证章节之前；仅保留实际参考项的名称、维护者、许可证与官方链接，明确未复制或改编第三方代码、素材，因此无需单独的第三方许可文件。
+  Condensed the Chinese and English acknowledgements into three short bullets placed immediately before the license section. They name only the references actually used, with maintainers, licenses, and official links, and clarify that no third-party code or assets were copied or adapted, so no separate third-party license file is required.
+
+### 测试 / Tests
+
+- 本次仅调整文档与版本元数据；`npm run check` 通过，41 项隔离回归测试全部通过。
+  This release changes documentation and version metadata only. `npm run check` passes and all 41 isolated regression tests pass.
+
 ## [1.0.6] - 2026-12-31
 
 ### 文档 / Documentation
@@ -166,7 +178,8 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 - 本版本未附开源许可证（`UNLICENSED`）。
   No open-source license is attached to this release (`UNLICENSED`).
 
-[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.6...HEAD
+[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.7...HEAD
+[1.0.7]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.7
 [1.0.6]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.6
 [1.0.5]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.5
 [1.0.4]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.4
