@@ -1,6 +1,6 @@
 # 回收站
 
-[简体中文](README.md) · [English](README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 一款面向 DeepSeek Harness（DSH）的本地优先回收站插件。它把临时对话连同可能相关的脚本产物放进一个可恢复的回收站：**固定保留 72 小时、可恢复完整对话，到期后只删除你确认过的文件与空文件夹**。
 
@@ -60,11 +60,35 @@ git clone https://github.com/BoomKaca/dsh-recycle-bin.git
 
 ## 使用
 
+### 快速上手
+
+1. 在对话列表行或当前对话标题栏点击 **移入回收站**，应看到包含对话与候选文件的预览。
+2. 核对候选文件后确认，应看到对话进入 **回收站** 的“待删除”列表并开始 72 小时倒计时。
+3. 在 **回收站** 中恢复对话、调整文件选择或永久删除；永久删除前应看到确认摘要。
+
+### 完整流程
+
 1. 在对话列表行、当前对话标题栏或回收站“已归档”列表点击 **移入回收站**。
 2. 在预览中核对对话与候选文件。只有对话中写入或运行期间检测到修改的文件默认勾选；其他文件不会默认选中，标有“需确认”的项目必须由你手动选择。
 3. 点击 **打开位置** 可在系统文件管理器中核对原路径；确认后对话进入 72 小时保留期。
 4. 保留期内可从左侧底部 **回收站** 入口打开宽屏面板，或从右侧栏 `+` 菜单手动打开“回收站”标签页。左侧入口可再次点击关闭，面板右上角也有关闭按钮。
 5. 可以恢复对话、调整要删除的文件、永久删除或等待自动到期。永久删除前会显示确认摘要。
+
+### 界面示例
+
+> 以下截图来自本插件的实际界面，仅使用合成工作区、合成对话和合成文件；截图中的路径行已替换为 `[合成路径已隐藏]`，不包含真实对话、账号、邮箱或本机个人路径。
+
+![回收站主面板，显示合成对话的待删除条目、统计与操作按钮 / Recycle bin overview showing synthetic entries, counts, and actions](docs/screenshots/overview.png)
+
+*图 1 / Figure 1：回收站主面板与待删除条目。 / Recycle bin overview with pending entries.*
+
+![移入回收站预览，显示合成对话及候选文件 / Move-to-recycle-bin preview with a synthetic conversation and candidate files](docs/screenshots/move-preview.png)
+
+*图 2 / Figure 2：移入回收站前的预览与确认。 / Preview and confirmation before moving to the bin.*
+
+![恢复与永久删除界面，显示恢复按钮与删除确认 / Restore and permanent-delete view with restore and confirmation controls](docs/screenshots/restore-or-delete.png)
+
+*图 3 / Figure 3：恢复对话或调整选择后永久删除。 / Restore a conversation or permanently delete after reviewing the selection.*
 
 ### 入口与布局
 
@@ -135,6 +159,28 @@ config:
 - 插件接口依赖 DSH 宿主的认证与来源校验，自身不另行实现登录。若能在检查与删除之间并发替换本地文件系统路径，或通过硬链接、短文件名别名绕过共享路径比较，不属于当前安全模型的保证范围。
 - 当前版本未在其他 DSH 版本，以及 macOS / Linux 上实机验证。
 
+## 常见问题
+
+### 安装后在 DSH 中找不到“回收站”？
+
+确认插件已启用且 DSH 版本满足 `^0.4.0-rc.1`；如果界面没有立即更新，刷新 DSH 页面或重启 DSH。仍不可见时，请在 Issue 中附上 DSH 版本、插件版本、操作系统和复现步骤，不要附真实对话或本机路径。
+
+### 回收站数据保存在哪里，如何彻底清除？
+
+回收站条目、操作记录和文件捕获索引保存在当前 DSH Profile 的 `plugin-data/chat-recycle-bin`。需要彻底清除时，请先在回收站界面恢复或删除需要处理的条目，再关闭 DSH 并手动删除该目录；操作前建议备份。卸载插件不会自动删除已有回收站数据。
+
+### 为什么有些文件默认不勾选？
+
+只有带成功结果的写入目标、DSH 工作区变更和运行期监听确认的候选会被默认选中。旧对话时间窗推测、读取或命令引用、失败/无结果的写入、类型已变化或不在工作区内的项目不会被默认选中；标有“需确认”的项目必须手动选择。
+
+### 72 小时到期后会发生什么，能否提前删除？
+
+对话移入回收站后开始 72 小时倒计时，期间可以恢复；到期后由后台清理任务永久删除你确认过的文件与空文件夹，DSH 关闭期间到期会在下次启动补做。需要提前清理时，可在面板中使用 **永久删除**，确认后立即执行。
+
+### 支持哪些 DSH 版本和系统？
+
+当前版本在 Windows 11 与 DSH Desktop 0.4.0-rc.1 上实机验证，`engines.dsh` 为 `^0.4.0-rc.1`；其他 DSH 版本及 macOS / Linux 尚未实机验证。
+
 ## 开发与测试
 
 要求 Node.js `>=22.3.0`（DSH 0.4 使用 Node 24）。插件无第三方运行时依赖。
@@ -147,6 +193,16 @@ npm test
 `tests/service.test.mjs` 包含 41 项隔离测试，覆盖恢复与中断续传、72 小时边界、归档、移动／复制／修改、共享文件与重试保护、空目录裁剪及关闭选项、立即删除确认与确认计划校验、运行中拒绝、冲突不覆盖、损坏持久化文件的容错、联接点越界拒绝、失败写入不默认选中、Windows 大小写处理、失效候选项、日志清空、严格工作目录边界、扩展引用索引需确认、时间窗默认不勾选、运行期监听持久化和真实文件系统递归监听。
 
 详细行为、边界与界面说明见 [使用说明](docs/DETAIL.zh.md)（中文）或 [User guide](docs/DETAIL.md)（English）。
+
+## 参与反馈
+
+- **问题与建议**：请使用 [Issues](https://github.com/BoomKaca/dsh-recycle-bin/issues) 的 Bug 报告或功能建议表单，附上复现步骤、DSH 版本、插件版本与操作系统。
+- **安全漏洞**：请按 [SECURITY.md](SECURITY.md) 私密报告，不要在公开 Issue 中粘贴真实对话、快照、文件路径或凭据。
+- **变更记录与版本**：查看 [CHANGELOG.md](CHANGELOG.md) 和 [Releases](https://github.com/BoomKaca/dsh-recycle-bin/releases)。
+
+## AI 辅助声明
+
+本项目在开发过程中使用 AI 辅助编写代码、测试与文档；所有改动均由人工审阅并运行测试，由维护者 BoomKaca 对最终内容负责。
 
 ## 目录结构
 
@@ -178,7 +234,7 @@ icon.svg                 插件图标
 
 ## 许可证与安全披露
 
-本版本未附开源许可证（`UNLICENSED`，默认保留所有权利）。在公开或再分发前，请作者明确选择许可证。
+本项目采用 [MIT License](LICENSE) 开源。
 
 安全问题请不要带真实对话、快照、文件路径或凭证提交到公开 Issue；披露方式见 [SECURITY.md](SECURITY.md)。
 

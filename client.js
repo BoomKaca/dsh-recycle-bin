@@ -1,9 +1,38 @@
+/**
+ * Recycle Bin — DSH client plugin (browser half).
+ *
+ * Responsibility: registers the recycle-bin UI in the DSH client (main page,
+ * right sidebar, footer/row/header entry points and global dialogs) and renders
+ * Host state. It never deletes, moves or restores sessions/files itself: every
+ * mutation is a request to the Host HTTP API under `/api/chat-recycle-bin`
+ * (`state`, `preview`, `trash`, `restore`, `selection`, `prepare-purge`, `purge`,
+ * `reveal`, `retry`, `dismiss-task`, `clear-logs`). The Host owns authorization,
+ * path revalidation, confirmation tokens and the 72-hour retention window; it
+ * answers with `{ ok: true, data }` or `{ ok: false, error }`.
+ *
+ * Inputs: the ModuleLoader `require` (React only), the Cordis plugin `ctx`
+ * (slots, locale, sidebarRight, sidebarRightTabs, layout) and Host responses.
+ * Outputs: React elements registered into client slots, localized zh/en copy and
+ * an injected `<style>` sheet. Side effects are limited to the Host API above,
+ * UI notifications and window/timer listeners that are cleaned up on unload.
+ *
+ * Invariants: UI state is refreshed from the Host after every mutation; file
+ * selection and reconfirm ids are sent together so the Host keeps the deletion
+ * snapshot consistent; preview/purge tokens are used once and never cached; a
+ * `changed`, `missing` or `protected` candidate is never deleted automatically.
+ *
+ * Security: all data is rendered through React text children and attributes
+ * (never `innerHTML` or `dangerouslySetInnerHTML`), so titles, paths and Host
+ * error messages stay escaped; requests are same-origin with credentials and
+ * only target the fixed relative API base.
+ */
 window.__ModuleLoader__.load({
   id: '@boomkaca/dsh-recycle-bin',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useCallback, useMemo, useSyncExternalStore, useRef } = React
+    // ── Constants, copy & evidence labels ──
     const NS = 'chatRecycleBin'
     const API = '/api/chat-recycle-bin'
 
@@ -298,6 +327,7 @@ window.__ModuleLoader__.load({
       reference: ['evidenceReference'], other: ['evidenceOther'],
     }
 
+    // ── Styles ──
     const CSS = `
 .crb-root { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); font: inherit; }
 .crb-root.crb-page { height: auto; min-height: 100%; overflow: auto; }
@@ -825,6 +855,7 @@ window.__ModuleLoader__.load({
 .crb-modal-foot, .crb-modal.danger .crb-modal-foot { border-top: 1px solid var(--crb-line); }
 `
 
+    // ── Stores, API client & UI actions ──
     function createStore(initial) {
       let state = initial
       const listeners = new Set()
@@ -853,6 +884,18 @@ window.__ModuleLoader__.load({
       return `${(bytes / 1024 / 1024).toFixed(1)} MB`
     }
 
+    /**
+     * Call the Host API and unwrap its `{ ok, data }` envelope.
+     * The client only requests mutations here; file/session deletion happens on
+     * the Host after its own path, fingerprint and token checks.
+     *
+     * @param {string} action Endpoint segment appended to `API`.
+     * @param {object} [payload] JSON body; ignored for GET.
+     * @param {'GET'|'POST'} [method] HTTP method.
+     * @returns {Promise<any>} The `data` field of a successful response.
+     * @throws {Error} On network failure, non-2xx status or `{ ok: false, error }`.
+     *   Callers catch this and show a localized notice or inline message.
+     */
     async function api(action, payload, method = 'POST') {
       const options = { method, credentials: 'same-origin', headers: {} }
       if (method !== 'GET') {
@@ -871,6 +914,14 @@ window.__ModuleLoader__.load({
       return body.data
     }
 
+    /**
+     * Fetch the full recycle-bin state from the Host. Single-flight: overlapping
+     * calls (polling, dialog close, refresh button) are collapsed into one trailing
+     * refresh so an older response can never overwrite a newer one. Failures are
+     * stored in `dataStore.error` and never thrown, preserving the last good data.
+     * @param {boolean} [silent] Keep the current loading flag (used for polls).
+     * @returns {Promise<void>}
+     */
     let refreshing = false
     let refreshAgain = false
     async function refreshData(silent = false) {
@@ -901,6 +952,9 @@ window.__ModuleLoader__.load({
       uiStore.set((state) => ({ ...state, [kind]: null }))
     }
 
+    // The main page closes by clearing the layout panel; the right bar may host
+    // tabs from other plugins, so close our tab only when it is active, otherwise
+    // just hide the active tab. Errors are notified because this is a click handler.
     function closePanel(ctx, surface) {
       try {
         if (surface === 'page') {
@@ -915,6 +969,10 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // ── Components, hooks & rendering primitives ──
+    // Rendering convention: build every node with `React.createElement` and pass
+    // Host/user strings as text children or attributes; never use innerHTML /
+    // dangerouslySetInnerHTML, so titles, paths and error text stay escaped.
     function Icon({ name, size = 16 }) {
       const paths = {
         trash: [h('path', { key: 'a', d: 'M4 7h16' }), h('path', { key: 'b', d: 'M9 7V4h6v3' }), h('path', { key: 'c', d: 'M6 7l1 13h10l1-13' }), h('path', { key: 'd', d: 'M10 11v5M14 11v5' })],
@@ -954,6 +1012,15 @@ window.__ModuleLoader__.load({
       return useSyncExternalStore(uiStore.subscribe, uiStore.get)
     }
 
+    /**
+     * Focus trap and Escape handling for modal dialogs. Escape is ignored while
+     * `busyRef.current` is true so an in-flight Host mutation cannot be dismissed
+     * mid-request; on cleanup focus returns to the opener when it still exists.
+     * @param {{ current: (HTMLElement|null) }} dialogRef Dialog root to focus and trap within.
+     * @param {{ current: boolean }} busyRef Latest busy flag (kept in a ref to avoid re-subscribing).
+     * @param {() => void} onClose Called on Escape when not busy.
+     * @returns {void}
+     */
     function useDialogFocus(dialogRef, busyRef, onClose) {
       const closeRef = useRef(onClose)
       closeRef.current = onClose
@@ -998,6 +1065,8 @@ window.__ModuleLoader__.load({
       }, [dialogRef, busyRef])
     }
 
+    // Contains a render failure inside the panel so a bad Host payload or UI bug
+    // shows localized fallback text without blanking the rest of the DSH shell.
     class PanelErrorBoundary extends React.Component {
       constructor(props) {
         super(props)
@@ -1061,6 +1130,11 @@ window.__ModuleLoader__.load({
         h('span', { className: 'crb-retention-text' }, t('remaining', { time: formatRemaining(entry.remainingMs, t) })))
     }
 
+    // Host-reported state drives every deletion affordance: `available` matches the
+    // baseline, `changed` differs from it, `missing` is gone and `protected` is not
+    // a plain file/folder. Only available/changed rows are selectable; a selected
+    // changed row must be explicitly reconfirmed (re-baselined by the Host) instead
+    // of being deleted against a stale fingerprint.
     function CandidateRow({ candidate, checked, disabled, busy, onToggle, onReveal, onReconfirm, t }) {
       const status = statusInfo(candidate.status, t)
       const selectedChanged = candidate.selected && candidate.status === 'changed'
@@ -1082,6 +1156,20 @@ window.__ModuleLoader__.load({
           selectedChanged ? h('button', { type: 'button', className: 'crb-btn warn small', onClick: onReconfirm, disabled: busy }, t('reconfirm')) : null))
     }
 
+    // ── Confirmation, restore & deletion flows ──
+    /**
+     * "Move to recycle bin" preview and confirmation dialog.
+     * Fetches a fresh preview each time it opens, lets the user adjust the file
+     * selection, then commits once with the preview id. A failed commit is shown
+     * inline and leaves the dialog open so the user can retry, or close and reopen
+     * for a new preview and token.
+     *
+     * @param {object} props
+     * @param {string} props.sessionId Session to move.
+     * @param {boolean} props.wasCurrent True when opened from the current conversation header.
+     * @param {Function} props.t Localizer.
+     * @returns {object} React element tree.
+     */
     function PreviewModal({ sessionId, wasCurrent, t }) {
       const [preview, setPreview] = useState(null)
       const [error, setError] = useState('')
@@ -1094,6 +1182,8 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         let cancelled = false
         setPreview(null); setError(''); setSelected(new Set())
+        // Preselect only default-selected candidates the Host considers selectable
+        // (available or changed); missing/protected rows stay unchecked and disabled.
         api('preview', { sessionId }).then((result) => {
           if (cancelled) return
           setPreview(result)
@@ -1108,10 +1198,14 @@ window.__ModuleLoader__.load({
       async function confirm() {
         if (!preview || busy) return
         setBusy(true)
+        // One preview token, one commit. The Host re-validates every selected path
+        // against the preview snapshot and rejects the request if anything drifted,
+        // so on failure the dialog stays open with the error for a retry or reopen.
         try {
           await api('trash', { previewId: preview.previewId, selectedIds: [...selected] })
           closeDialog('preview')
           if (wasCurrent) {
+            // The current conversation no longer exists; ask the shell to switch away.
             try { ctxBridge.uiWorkspace?.startSession?.() } catch { /* the native list still removes the row */ }
           }
           notify(t('trashDone'))
@@ -1168,6 +1262,16 @@ window.__ModuleLoader__.load({
               busy ? t('moving') : (selected.size ? t('previewWithFiles', { n: selected.size }) : t('previewKeepOnly'))) : null)))
     }
 
+    /**
+     * Permanent-delete confirmation dialog. Renders the summary returned by
+     * `prepare-purge` and commits only when the user confirms; the single-use
+     * token proves to the Host that the displayed selection is the one being deleted.
+     *
+     * @param {object} props
+     * @param {object} props.prepared `{ token, expiresAt, summary }` from `prepare-purge`.
+     * @param {Function} props.t Localizer.
+     * @returns {object} React element tree.
+     */
     function PurgeModal({ prepared, t }) {
       const [busy, setBusy] = useState(false)
       const dialogRef = useRef(null)
@@ -1177,6 +1281,8 @@ window.__ModuleLoader__.load({
       async function confirm() {
         if (busy) return
         setBusy(true)
+        // The single-use token is checked by the Host against the selection plan it
+        // captured at prepare time; if the selection changed, the purge is rejected.
         try {
           const result = await api('purge', { token: prepared.token })
           closeDialog('purge')
@@ -1209,11 +1315,19 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'crb-btn danger strong', disabled: busy, onClick: confirm }, h(Icon, { name: 'trash', size: 14 }), busy ? t('purgeBusy') : t('purgeConfirm')))))
     }
 
+    /**
+     * Overlay host for the preview/purge dialogs and the toast. Mounted once in
+     * `shell.overlay` so dialogs and toasts survive panel unmounts.
+     * @param {{ t: Function }} props
+     * @returns {object} React element tree.
+     */
     function GlobalDialogs({ t }) {
       const ui = useUi()
       useEffect(() => {
         if (!ui.notice) return
         const id = ui.notice.id
+        // Clear only the notice that scheduled this timer, so a newer toast is not
+        // dismissed early by an older timeout.
         const timer = setTimeout(() => { const current = uiStore.get(); if (current.notice?.id === id) uiStore.set((state) => ({ ...state, notice: null })) }, 4200)
         return () => clearTimeout(timer)
       }, [ui.notice])
@@ -1230,6 +1344,19 @@ window.__ModuleLoader__.load({
       return h(GlobalDialogs, { t })
     }
 
+    /**
+     * Recycle-bin panel shared by the main page and right sidebar. It reads the
+     * shared data store, keeps only view state (tab, search, expanded rows, checked
+     * entries, per-entry busy flags) and delegates every mutation to the Host.
+     * Action errors become localized toasts; a failed refresh keeps the last good
+     * data visible while `store.error` is set.
+     *
+     * @param {object} props
+     * @param {'page'|'rightbar'} props.surface Layout variant; the right bar uses compact chrome and closes via `ctx.sidebarRight`.
+     * @param {object} props.ctx Cordis plugin context (layout, locale, sidebarRight).
+     * @param {Function} props.t Localizer `(key, params?) => string`.
+     * @returns {object} React element tree.
+     */
     function TrashPanel({ surface, ctx, t }) {
       const store = useData()
       const [tab, setTab] = useState('trash')
@@ -1242,6 +1369,8 @@ window.__ModuleLoader__.load({
       const setBusyId = (id, on) => setBusy((current) => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next })
       const isBusy = (id) => busy.has(id)
 
+      // Fetch on mount; silent when cached data exists so switching tabs does not
+      // flash a loading state, and drop checked entries that no longer exist.
       useEffect(() => { refreshData(Boolean(dataStore.get().data)) }, [])
       useEffect(() => {
         if (!data) return
@@ -1265,6 +1394,10 @@ window.__ModuleLoader__.load({
         return data.logs.filter((log) => [log.title, log.message].some((value) => (value || '').toLowerCase().includes(needle)))
       }, [data, needle])
 
+      // Selection is persisted on the Host, not only in React state: each toggle
+      // sends the full selected id set and the Host re-validates every path before
+      // writing its snapshot. `reconfirmIds` asks it to re-baseline those files
+      // after a "changed" status, so the caller also adds the row to the set.
       async function updateSelection(entry, selectedIds, reconfirmIds = []) {
         setBusyId(entry.id, true)
         try {
@@ -1291,6 +1424,9 @@ window.__ModuleLoader__.load({
       async function reveal(entryId, candidateId) {
         try { await api('reveal', { entryId, candidateId }) } catch (reason) { notify(reason?.message || String(reason), 'error') }
       }
+      // Restore may resume an incomplete earlier restore on the Host; the returned
+      // notes (missing workspace, UI refresh needed, ordering) and the entry's
+      // restoreWarning are shown so the user knows what was preserved.
       async function restoreOne(entry) {
         setBusyId(entry.id, true)
         try {
@@ -1314,12 +1450,18 @@ window.__ModuleLoader__.load({
         }
         setCheckedEntries(new Set())
       }
+      // `prepare-purge` only returns a short-lived confirmation token and summary;
+      // nothing is deleted until the modal calls `purge` with that token. Closing
+      // or cancelling the modal therefore never deletes anything.
       async function preparePurge(request) {
         try {
           const prepared = await api('prepare-purge', request)
           uiStore.set((state) => ({ ...state, purge: prepared }))
         } catch (reason) { notify(t('prepareFailed', { error: reason?.message || String(reason) }), 'error') }
       }
+      // A `needsReview` task failed because the file changed. Only a retry with
+      // `reconfirm` lets the Host re-inspect and re-baseline it; plain retry is for
+      // transient failures, so the UI keeps the two actions separate.
       async function retryTask(task, reconfirm) {
         setBusyId(task.id, true)
         try {
@@ -1421,6 +1563,8 @@ window.__ModuleLoader__.load({
             'aria-label': tab === 'archived' ? t('searchArchived') : t('searchTrash'),
             type: 'search',
           })))
+      // Linked conversations are one Host entry: they share selection, restore and
+      // purge, so a card only shows the extra member count.
       const entryCards = entries.map((entry) => {
         const open = expanded.has(entry.id)
         const busyEntry = isBusy(entry.id)
@@ -1531,6 +1675,13 @@ window.__ModuleLoader__.load({
       return h(TrashPanel, { surface, ctx, t })
     }
 
+    // ── Entry points & plugin registration ──
+    /**
+     * Sidebar footer entry: shows the trash count and toggles the main
+     * recycle-bin page. `wide` only controls whether the text label is rendered.
+     * @param {{ wide?: boolean }} props
+     * @returns {object} React element tree.
+     */
     function FooterAction({ wide }) {
       const t = useT()
       const store = useData()
@@ -1542,18 +1693,38 @@ window.__ModuleLoader__.load({
           count > 0 ? h('span', { className: 'crb-footer-count', 'aria-label': t('statTrash') }, String(count)) : null))
     }
 
+    /**
+     * Per-conversation row entry: opens the move-to-trash preview for one session.
+     * Stops click propagation so the list row's own activate/select handler is not
+     * triggered as a side effect.
+     * @param {{ sessionId: string }} props
+     * @returns {object} React element tree.
+     */
     function RowAction({ sessionId }) {
       const t = useT()
       return h(React.Fragment, null, h(Style),
         h('button', { type: 'button', className: 'crb-icon-btn crb-row-action', title: t('rowActionLabel'), 'aria-label': t('rowActionLabel'), onClick: (event) => { event.stopPropagation(); openPreview(sessionId) } }, h(Icon, { name: 'trash', size: 15 })))
     }
 
+    /**
+     * Conversation header entry: previews moving the currently open session.
+     * `current` tells the preview that trashing it should navigate the shell away.
+     * @param {{ sessionId: string }} props
+     * @returns {object} React element tree.
+     */
     function HeaderAction({ sessionId }) {
       const t = useT()
       return h(React.Fragment, null, h(Style),
         h('button', { type: 'button', className: 'crb-icon-btn crb-row-action', title: t('rowActionLabel'), 'aria-label': t('rowActionLabel'), onClick: () => openPreview(sessionId, true) }, h(Icon, { name: 'trash', size: 15 })))
     }
 
+    /**
+     * Toggles the main recycle-bin page in the layout. Errors are reported as a
+     * toast rather than thrown because this runs directly from a click handler.
+     * @param {object} ctx Cordis context.
+     * @param {Function} t Localizer.
+     * @returns {void}
+     */
     function openFromEntry(ctx, t) {
       try {
         const activePanel = ctx.layout.panelInfo?.getSnapshot?.().activePanelId
@@ -1563,6 +1734,21 @@ window.__ModuleLoader__.load({
 
     return {
       inject: ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'layout'],
+      /**
+       * Plugin entry point: wires the recycle bin into the DSH client.
+       *
+       * Side effects: registers the zh/en dictionaries and right-sidebar tab,
+       * injects the page/right-bar panels, footer/row/header actions and overlay
+       * dialogs into client slots, starts the initial state fetch and polls the
+       * Host every 10s while the tab is visible. Every disposable (locale
+       * registration, slot injection, interval, notice timer) is tied to
+       * `ctx.effect`/`ctx.slots.inject`, so unload or hot reload leaves nothing
+       * behind. API failures surface as store errors/toasts; registration failures
+       * propagate to the caller.
+       *
+       * @param {object} ctx Cordis plugin context (slots, locale, sidebarRight, sidebarRightTabs, layout).
+       * @returns {void}
+       */
       apply(ctx) {
         ctxBridge = ctx
         ctx.effect(() => ctx.locale.register(NS, 'zh', zh))
@@ -1587,6 +1773,8 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('sidebar.workspaces.session.row.action', () => ctx.slots.register({ name: 'sidebar.workspaces.session.row.action', id: 'chat-recycle-bin', order: 150, label: () => translate(ctx.locale.getLocale().active, 'rowActionLabel') }, RowAction))
         ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({ name: 'conversation.session.header.utilities', id: 'chat-recycle-bin', order: 50, label: () => translate(ctx.locale.getLocale().active, 'rowActionLabel') }, HeaderAction))
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'chat-recycle-bin-dialogs', order: 200 }, DialogsFromContext))
+        // Initial fetch plus visible-tab polling keep 72h countdowns and Host-side
+        // background results current; refreshData coalesces overlapping requests.
         refreshData(false)
         const timer = setInterval(() => { if (document.visibilityState === 'visible') refreshData(true) }, 10000)
         ctx.effect(() => () => { clearInterval(timer); clearTimeout(noticeTimer) })

@@ -1,6 +1,6 @@
 # Recycle bin
 
-[简体中文](README.md) · [English](README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary conversations and their potentially related script outputs into a recoverable bin: **kept for 72 hours, full conversation restoration, and file/folder deletion only after your explicit selection**.
 
@@ -64,11 +64,35 @@ Update from the same source when a new release is published. Recycle-bin data is
 
 ## Usage
 
+### Quick start
+
+1. Click **Move to recycle bin** from a conversation row or the current conversation header; a preview with the conversation and candidate files should appear.
+2. Review the candidate files and confirm; the conversation should enter the bin's **Pending deletion** list and start its 72-hour countdown.
+3. In **Recycle bin**, restore the conversation, adjust file selection, or delete permanently; permanent deletion should show a confirmation summary first.
+
+### Full flow
+
 1. Click **Move to recycle bin** from a conversation row, the current conversation header, or the bin's **Archived** list.
 2. Review the conversation and candidate files. Only files written in the conversation or changed while it was running are selected by default. Other files are not selected; items marked **Needs review** must be selected explicitly.
 3. Use **Open location** to inspect an original path in the system file manager. Confirming starts the 72-hour retention window.
 4. During that window, open the wide panel from **Recycle bin** at the bottom of the left sidebar, or open the **Recycle bin** tab manually from the right-rail `+` menu. Clicking the left entry again closes the wide panel; the header also has a close button.
 5. Restore conversations, adjust which files will be deleted, delete permanently, or wait for expiry. Permanent deletion shows a confirmation summary first.
+
+### Screenshots
+
+> The screenshots below come from the plugin's actual interface and use only a synthetic workspace, synthetic conversations, and synthetic files. Path lines have been replaced with the `[合成路径已隐藏]` placeholder, and the images contain no real conversations, accounts, email addresses, or personal local paths.
+
+![回收站主面板，显示合成对话的待删除条目、统计与操作按钮 / Recycle bin overview showing synthetic entries, counts, and actions](docs/screenshots/overview.png)
+
+*图 1 / Figure 1：回收站主面板与待删除条目。 / Recycle bin overview with pending entries.*
+
+![移入回收站预览，显示合成对话及候选文件 / Move-to-recycle-bin preview with a synthetic conversation and candidate files](docs/screenshots/move-preview.png)
+
+*图 2 / Figure 2：移入回收站前的预览与确认。 / Preview and confirmation before moving to the bin.*
+
+![恢复与永久删除界面，显示恢复按钮与删除确认 / Restore and permanent-delete view with restore and confirmation controls](docs/screenshots/restore-or-delete.png)
+
+*图 3 / Figure 3：恢复对话或调整选择后永久删除。 / Restore a conversation or permanently delete after reviewing the selection.*
 
 ### Entry points
 
@@ -139,6 +163,28 @@ config:
 - Plugin endpoints rely on DSH host authentication and origin checks rather than their own login. Concurrent local filesystem replacement between validation and deletion, or shared-path aliases through hard links or short names, are outside the current security guarantees.
 - This release is not verified on other DSH versions or on macOS/Linux.
 
+## FAQ
+
+### I cannot find Recycle bin in DSH after installation. What should I check?
+
+Confirm that the plugin is enabled and that the DSH version satisfies `^0.4.0-rc.1`. Refresh the DSH page or restart DSH if the interface did not update immediately. If it is still missing, include the DSH version, plugin version, operating system, and reproduction steps in an Issue; do not include real conversations or local paths.
+
+### Where is recycle-bin data stored, and how do I remove it completely?
+
+Bin entries, activity records, and the captured-file index are stored under the current DSH Profile at `plugin-data/chat-recycle-bin`. To remove them completely, first restore or delete the entries you want to handle in the recycle-bin interface, then close DSH and delete that directory manually; back it up first. Uninstalling the plugin does not automatically remove existing recycle-bin data.
+
+### Why are some files not selected by default?
+
+Only successful write targets, DSH workspace changes, and runtime-watch captures are selected by default. Historical time-window guesses, read or command references, failed or unresolved writes, changed types, and paths outside the workspace are not selected; items marked **Needs review** must be selected explicitly.
+
+### What happens after 72 hours, and can I delete earlier?
+
+The 72-hour countdown starts after a conversation is moved into the bin, and restoration remains available during that window. At expiry, a background task permanently deletes the selected files and empty folders; expiry while DSH is closed is caught up on the next start. To clean up earlier, use **Delete permanently** in the panel after confirming the summary.
+
+### Which DSH versions and systems are supported?
+
+This release is verified on Windows 11 with DSH Desktop 0.4.0-rc.1, with `engines.dsh` set to `^0.4.0-rc.1`. Other DSH versions and macOS/Linux have not been verified on real hardware.
+
 ## Development and tests
 
 Requires Node.js `>=22.3.0` (DSH 0.4 uses Node 24). There are no third-party runtime dependencies.
@@ -151,6 +197,16 @@ npm test
 `tests/service.test.mjs` contains 41 isolated tests covering restore and interrupted-restore continuation, the 72-hour boundary, archive state, moved/copied/edited files, shared-path and retry protection, empty-directory pruning and its opt-out, immediate-deletion tokens and confirmation-plan validation, running conversations, conflict safety, corrupt persistence files, junction escapes, failed writes not becoming default candidates, Windows case handling, expired candidates, log clearing, strict working-directory boundaries, opt-in reference review, time-window defaults, runtime-watch persistence, and native recursive filesystem watching.
 
 For behavior, boundaries, and UI details, see the [English user guide](docs/DETAIL.md) or the [Chinese guide](docs/DETAIL.zh.md).
+
+## Feedback
+
+- **Issues and suggestions**: use the [Issues](https://github.com/BoomKaca/dsh-recycle-bin/issues) bug-report or feature-request form and include reproduction steps, DSH version, plugin version, and operating system.
+- **Security vulnerabilities**: report privately according to [SECURITY.md](SECURITY.md). Do not paste real conversations, snapshots, file paths, or credentials in a public Issue.
+- **Changes and releases**: see [CHANGELOG.md](CHANGELOG.md) and [Releases](https://github.com/BoomKaca/dsh-recycle-bin/releases).
+
+## AI assistance
+
+AI was used to assist with code, tests, and documentation during development. All changes were reviewed and tested by a human, and the maintainer BoomKaca is responsible for the final content.
 
 ## Repository layout
 
@@ -182,7 +238,7 @@ See [Releasing](docs/RELEASING.md) for the maintenance checklist.
 
 ## License and security
 
-No open-source license is attached to this release (`UNLICENSED`, all rights reserved). The author should choose a license before public redistribution.
+This project is licensed under the [MIT License](LICENSE).
 
 Do not post real conversations, snapshots, file paths, or credentials in a public Issue. See [SECURITY.md](SECURITY.md) for disclosure guidance.
 

@@ -5,7 +5,7 @@
   "type": "module",
   "description": "A local-first recycle bin for DSH conversations with 72-hour recovery and explicit file deletion consent.",
   "author": "BoomKaca",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/BoomKaca/dsh-recycle-bin.git"
