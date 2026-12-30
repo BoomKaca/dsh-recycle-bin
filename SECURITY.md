@@ -27,9 +27,9 @@ The source repository may contain only plugin code, tests, build metadata, and d
 - credentials, tokens, cookies, or authentication files
 - screenshots of real conversations or file listings
 
-If the repository is made public, Git commit metadata is public too. Existing history contains commits authored by `BoomKaca <101821782+BoomKaca@users.noreply.github.com>`. Change the local Git identity and rewrite commit metadata before publishing if that address should not be public.
+If the repository is made public, Git commit metadata in the full history is public too. Earlier commits and tags may carry a previous author identity; review and, if needed, rewrite that history before publishing.
 
-源码仓库只应包含插件代码、测试、构建元数据和说明文档。不要把 DSH Profile、`plugin-data`、回收站快照、日志、真实路径或凭证加入 Git。若将仓库公开，提交作者姓名和邮箱也会公开；如不希望公开该邮箱，应在公开前更换 Git 身份并重写提交。
+源码仓库只应包含插件代码、测试、构建元数据和说明文档。不要把 DSH Profile、`plugin-data`、回收站快照、日志、真实路径或凭证加入 Git。若将仓库公开，全部历史提交的作者姓名和邮箱也会公开；早期提交和标签可能保留旧身份，公开前请检查并按需重写历史。
 
 ## Data boundary / 数据边界
 
