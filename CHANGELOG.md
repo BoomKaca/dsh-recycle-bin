@@ -6,6 +6,11 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 
 ## [Unreleased]
 
+### 变更 / Changed
+
+- **账号与公开信息统一**：包名统一为 `@boomkaca/dsh-recycle-bin`，作者、仓库地址和 GitHub 链接统一指向 `BoomKaca`；全部 Git 提交、标签与发布使用 GitHub 私密邮箱 `101821782+BoomKaca@users.noreply.github.com`，历史中不保留个人邮箱或旧账号身份。
+  **Unified account and public metadata**: the package is renamed to `@boomkaca/dsh-recycle-bin`, and the author, repository URLs, and GitHub links point to `BoomKaca`. Every Git commit, tag, and release uses the GitHub private address `101821782+BoomKaca@users.noreply.github.com`; the history keeps no personal email address or previous account identity.
+
 ## [1.0.4] - 2026-12-30
 
 ### 修复 / Fixed

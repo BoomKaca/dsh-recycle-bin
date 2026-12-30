@@ -112,7 +112,7 @@ Default candidates come only from explicit write targets, workspace changes, the
 - The plugin does not control copies retained by backups, sync tools, the filesystem, or other applications. Permanent deletion is not secure erasure.
 - Attachments uploaded to a conversation are outside the candidate-file scope.
 
-**Public repository warning**: the source repository contains no Profile, recycle-bin snapshots, logs, or local machine paths. Never commit `plugin-data`, `state.json`, screenshots of real conversations, or debug output. If the repository is made public, Git commit author names and email addresses also become public. Earlier commits and tags may carry a previous author identity; review and, if needed, rewrite that history before publishing.
+**Public repository warning**: the source repository contains no Profile, recycle-bin snapshots, logs, or local machine paths. Never commit `plugin-data`, `state.json`, screenshots of real conversations, or debug output. If the repository is made public, Git commit author names and email addresses also become public. Every commit, tag, and release in this repository uses `BoomKaca <101821782+BoomKaca@users.noreply.github.com>` and contains no personal email address.
 
 ## Configuration
 
