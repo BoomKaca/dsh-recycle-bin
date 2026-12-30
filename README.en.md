@@ -8,7 +8,7 @@ A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary convers
 
 ## Version and compatibility
 
-- Current release: **v1.0.4** (2026-12-30), patch hardening path boundaries, recovery reliability, and confirmation handling
+- Current release: **v1.0.5** (2026-12-31), patch improving license, documentation, synthetic screenshots, and core-module comments
 - Display name: **回收站** / Recycle bin
 - Package: `@boomkaca/dsh-recycle-bin`
 - DSH plugin ID: `chat-recycle-bin`
@@ -43,7 +43,7 @@ A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary convers
 
 1. Download `dsh-recycle-bin-<version>.zip` from the repository **Releases** page and extract it.
 2. In DSH open **Plugins**, choose **Add plugin** → **Install a third-party plugin**.
-3. Enter the absolute path of the extracted directory in **Package name or address**, for example `D:\Tools\dsh-recycle-bin-1.0.4`.
+3. Enter the absolute path of the extracted directory in **Package name or address**, for example `D:\Tools\dsh-recycle-bin-1.0.5`.
 4. Confirm the install and enable **Recycle bin** in the plugin list. Refresh DSH once if the interface does not update immediately.
 
 When the repository is accessible, its URL may also be used as the source:

@@ -6,10 +6,25 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-31
+
 ### 变更 / Changed
 
+- **许可证**：项目采用 MIT License。新增 `LICENSE`，`package.json` 与中英 README 同步，README 顶部加入 MIT 徽章。
+  **License**: the project is now licensed under the MIT License. Added `LICENSE`, synchronized `package.json` and both READMEs, and added the MIT badge.
+- **文档与反馈**：中英 README 新增常见问题、3 步快速上手、参与反馈、AI 辅助声明；新增 Bug/功能建议表单、PR 模板、贡献指南与 `.editorconfig`。
+  **Documentation and feedback**: both READMEs now include an FAQ, a three-step quick start, feedback guidance, and an AI-assistance statement. Added bug and feature-request forms, a PR template, a contributing guide, and `.editorconfig`.
+- **合成数据界面截图**：新增主面板、移入预览、恢复/删除三张实机截图；截图仅保留插件界面，路径行替换为 `[合成路径已隐藏]` 占位，并清除了图片元数据。
+  **Synthetic UI screenshots**: added real screenshots for the overview, move preview, and restore/delete views. They show only the plugin interface, replace path lines with the `[合成路径已隐藏]` placeholder, and contain no image metadata.
+- **核心模块注释**：8 个核心源文件补充模块职责、输入输出、关键不变量与安全约束文件头，补充导出 JSDoc 和关键逻辑的“为什么”注释；不改变运行行为。
+  **Core module documentation**: added module headers covering responsibility, inputs/outputs, invariants, and security constraints to eight core source files, along with exported JSDoc and focused rationale comments. Runtime behavior is unchanged.
 - **账号与公开信息统一**：包名统一为 `@boomkaca/dsh-recycle-bin`，作者、仓库地址和 GitHub 链接统一指向 `BoomKaca`；全部 Git 提交、标签与发布使用 GitHub 私密邮箱 `101821782+BoomKaca@users.noreply.github.com`，历史中不保留个人邮箱或旧账号身份。
   **Unified account and public metadata**: the package is renamed to `@boomkaca/dsh-recycle-bin`, and the author, repository URLs, and GitHub links point to `BoomKaca`. Every Git commit, tag, and release uses the GitHub private address `101821782+BoomKaca@users.noreply.github.com`; the history keeps no personal email address or previous account identity.
+
+### 测试 / Tests
+
+- 41 项隔离回归测试全部通过；`npm run check` 通过。本版本仅调整许可证、文档、截图与注释，不改变运行行为。
+  All 41 isolated regression tests and `npm run check` pass. This release changes only the license, documentation, screenshots, and code comments; runtime behavior is unchanged.
 
 ## [1.0.4] - 2026-12-30
 
@@ -139,7 +154,8 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 - 本版本未附开源许可证（`UNLICENSED`）。
   No open-source license is attached to this release (`UNLICENSED`).
 
-[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.4...HEAD
+[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.5...HEAD
+[1.0.5]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.5
 [1.0.4]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.4
 [1.0.3]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.3
 [1.0.2]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.2
