@@ -30,13 +30,15 @@ Read-only and merely referenced paths are not scanned by default. To opt in to r
 - Only the original path confirmed at consent time is processed. A cut-and-moved original is not chased to its new location.
 - Copies elsewhere are unaffected. If the original path still exists, only the selected original is processed.
 - If content, timing, or identity changes after consent, the path is not deleted automatically. It is kept for another review and requires confirmation of the current file.
-- If another recycle-bin entry also explicitly selects the same path, the earlier entry retains it to avoid racing over shared files.
-- Only regular files and directories are handled. Symlinks, directory junctions, and special files are skipped.
-- Directories are never deleted recursively. After removing files, only empty subdirectories inside the session working directory are pruned bottom-up; an individually selected directory is removed only when empty. The workspace root is never removed.
+- If another recycle-bin entry also explicitly selects the same path, the earlier entry retains it to avoid racing over shared files. Retries after failure honor the same protection.
+- Only regular files and directories are handled. Symlinks, directory junctions, and special files are skipped; paths are resolved again at confirmation and deletion time, and any path that resolves outside the workspace or traverses a link is rejected.
+- Directories are never deleted recursively. After removing files, only empty subdirectories inside the session working directory are pruned bottom-up; an individually selected directory is removed only when empty. The workspace root is never removed. With empty-directory pruning disabled (`pruneEmptyDirs: false`), neither immediate deletion nor retries remove parent folders.
+- If a move or restore is interrupted, restart completes the parts that can continue safely. If completion is unsafe, the snapshot is kept with a warning, and restoring again never overwrites existing conversations.
+- Unreadable run state, entry metadata, or snapshots are renamed aside and reported. They do not block plugin startup or cause original conversations or files to be deleted.
 
 ## Permanent deletion
 
-**Permanent deletion** skips the remaining wait. Selecting it shows a one-time confirmation summary; deletion runs only after you confirm. The confirmation token is valid for two minutes and can be used once. Unchecked files and folders that are still non-empty are not deleted. Moving a conversation into the bin requires only one confirmation at the file-selection layer; selected files are kept with the conversation and are checked again at expiry or permanent deletion, without another switch.
+**Permanent deletion** skips the remaining wait. Selecting it shows a one-time confirmation summary; deletion runs only after you confirm. The confirmation token is valid for two minutes and can be used once. It is bound to the selected items and pruning option confirmed by the user, so a changed selection requires a new confirmation flow. Unchecked files and folders that are still non-empty are not deleted. Moving a conversation into the bin requires only one confirmation at the file-selection layer; selected files are kept with the conversation and are checked again at expiry or permanent deletion, without another switch.
 
 ## Management
 

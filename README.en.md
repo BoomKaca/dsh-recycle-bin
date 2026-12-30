@@ -8,7 +8,7 @@ A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary convers
 
 ## Version and compatibility
 
-- Current release: **v1.0.3** (2026-12-29), patch improving light-theme divider visibility and primary button sizing
+- Current release: **v1.0.4** (2026-12-30), patch hardening path boundaries, recovery reliability, and confirmation handling
 - Display name: **回收站** / Recycle bin
 - Package: `@boomkaca/dsh-recycle-bin`
 - DSH plugin ID: `chat-recycle-bin`
@@ -24,14 +24,15 @@ A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary convers
   - Write products: explicit write, edit, and patch targets from tool arguments, plus workspace changes captured by DSH.
   - Runtime watch: during active turns, records newly created or modified files and empty subdirectories in the session working directory. VCS and dependency folders and symlinks are excluded.
   - Historical time window: for older conversations without runtime captures, scans entries whose modification time falls inside the actual turn windows with a 2-minute margin on both sides.
-  - **Strict working-directory boundary**: every candidate must be inside the group's actual working directory. Paths outside it, even when mentioned in messages, tool output, or commands, are discarded. DSH data such as `.dsh`, dependency folders, and system executables are never indexed.
+   - **Strict working-directory boundary**: every candidate must be inside the group's actual working directory. Paths outside it, even when mentioned in messages, tool output, or commands, are discarded. DSH data such as `.dsh`, dependency folders, and system executables are never indexed. Symlinks, Windows directory junctions, and paths resolving outside the workspace are rejected during both discovery and deletion.
 - **Conservative defaults**: only write products, workspace changes, and runtime-watch captures are selected by default. Files inferred only from modification times, and anything without generation evidence, are not selected and are marked **Needs review** in the interface.
 - **Optional extended index**: read paths, command references, tool output, and files mentioned in messages are ignored by default. Set `includeReferencedFiles` to opt in; extended items remain inside the working directory, marked **Needs review**, and unselected.
 - **Safe deletion**
   - Deletes only the original path confirmed at consent time. Moved or renamed originals are not chased; copies elsewhere remain untouched.
   - A file that changed in content, time, identity, or type since consent is not deleted automatically; it becomes a review task.
-  - A shared path still selected by another recycle-bin entry is retained.
+  - A shared path still selected by another recycle-bin entry is retained, including during later retries.
   - Directories are never deleted recursively. Only empty directories are removed; the workspace root is protected.
+  - Failed, rejected, or unresolved write calls are not treated as default-selection evidence, and `pruneEmptyDirs: false` is honored for both immediate deletion and retries.
 - **Permanent deletion**: skips the remaining wait. You first see a one-time confirmation summary, and deletion runs only after you confirm. Confirmations expire after two minutes and cannot be reused.
 - **Management**: search, counts, batch restore/permanent deletion, per-item selection, remaining time, retry for failures, activity log, and log clearing.
 - **Native DSH interface**: wide global panel and a narrow in-conversation rail; neutral surfaces, hairline borders, underline tabs, capsule summaries, and status tags. Green restores, red means permanent deletion, amber asks for review, and native DSH information blue reveals locations.
@@ -42,7 +43,7 @@ A local-first recycle bin for DeepSeek Harness (DSH). It moves temporary convers
 
 1. Download `dsh-recycle-bin-<version>.zip` from the repository **Releases** page and extract it.
 2. In DSH open **Plugins**, choose **Add plugin** → **Install a third-party plugin**.
-3. Enter the absolute path of the extracted directory in **Package name or address**, for example `D:\Tools\dsh-recycle-bin-1.0.3`.
+3. Enter the absolute path of the extracted directory in **Package name or address**, for example `D:\Tools\dsh-recycle-bin-1.0.4`.
 4. Confirm the install and enable **Recycle bin** in the plugin list. Refresh DSH once if the interface does not update immediately.
 
 When the repository is accessible, its URL may also be used as the source:
@@ -95,7 +96,11 @@ Default candidates come only from explicit write targets, workspace changes, the
 - Shared paths are retained while another recycle-bin entry still selects them.
 - Directories are never deleted recursively; only empty directories are removed, stopping at the workspace root.
 - Permanent deletion requires a one-time confirmation token and a confirmation summary. Tokens expire and cannot be reused.
+- Permanent-deletion tokens are bound to the confirmed selection and empty-directory pruning option; a selection changed after confirmation must be confirmed again.
+- If conversation members or events change after preview, or a turn starts, moving to the bin is cancelled and the original conversations and files stay untouched.
 - Restore never overwrites a conflicting conversation. If the original workspace is gone, a directory-matched workspace is used when available and the result is reported.
+- An interrupted move or restore is resumed or kept as a retryable snapshot after restart; partial failure never overwrites existing conversations.
+- Corrupt `state.json`, `meta.json`, or snapshot files are renamed aside with a warning. They do not block plugin startup or cause original data to be deleted.
 
 ## Privacy and data
 
@@ -107,7 +112,7 @@ Default candidates come only from explicit write targets, workspace changes, the
 - The plugin does not control copies retained by backups, sync tools, the filesystem, or other applications. Permanent deletion is not secure erasure.
 - Attachments uploaded to a conversation are outside the candidate-file scope.
 
-**Public repository warning**: the source repository contains no Profile, recycle-bin snapshots, logs, or local machine paths. Never commit `plugin-data`, `state.json`, screenshots of real conversations, or debug output. If the repository is made public, Git commit author names and email addresses also become public. The commits in this repository use the author identity `BoomKaca <101821782+BoomKaca@users.noreply.github.com>` as requested.
+**Public repository warning**: the source repository contains no Profile, recycle-bin snapshots, logs, or local machine paths. Never commit `plugin-data`, `state.json`, screenshots of real conversations, or debug output. If the repository is made public, Git commit author names and email addresses also become public. Existing history contains commits authored by `BoomKaca <101821782+BoomKaca@users.noreply.github.com>`; rewrite that history before publishing if the address should not be public.
 
 ## Configuration
 
@@ -131,6 +136,7 @@ config:
 - Files inferred only from modification times stay unselected by default. The plugin cannot decide whether an uncertain file should be deleted for you.
 - Read-only or merely referenced files are not indexed by default. Enable `includeReferencedFiles` explicitly if you need those candidates and review them one by one.
 - Very large directories can hit scan or candidate limits; the UI reports truncation.
+- Plugin endpoints rely on DSH host authentication and origin checks rather than their own login. Concurrent local filesystem replacement between validation and deletion, or shared-path aliases through hard links or short names, are outside the current security guarantees.
 - This release is not verified on other DSH versions or on macOS/Linux.
 
 ## Development and tests
@@ -142,7 +148,7 @@ npm run check
 npm test
 ```
 
-`tests/service.test.mjs` contains 25 isolated tests covering restore, the 72-hour boundary, archive state, moved/copied/edited files, shared paths, empty-directory pruning, immediate-deletion tokens, running conversations, conflict safety, crash recovery, expired candidates, log clearing, strict working-directory boundaries, default write/watch-only selection, opt-in reference review, time-window defaults, runtime-watch persistence, excluded folders, and native recursive filesystem watching.
+`tests/service.test.mjs` contains 41 isolated tests covering restore and interrupted-restore continuation, the 72-hour boundary, archive state, moved/copied/edited files, shared-path and retry protection, empty-directory pruning and its opt-out, immediate-deletion tokens and confirmation-plan validation, running conversations, conflict safety, corrupt persistence files, junction escapes, failed writes not becoming default candidates, Windows case handling, expired candidates, log clearing, strict working-directory boundaries, opt-in reference review, time-window defaults, runtime-watch persistence, and native recursive filesystem watching.
 
 For behavior, boundaries, and UI details, see the [English user guide](docs/DETAIL.md) or the [Chinese guide](docs/DETAIL.zh.md).
 

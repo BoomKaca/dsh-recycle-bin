@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, readFile, rename, rm, symlink, utimes, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readdir, readFile, rename, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -8,7 +8,7 @@ import { TrashStore } from '../lib/store.js'
 import { scanCandidates } from '../lib/scanner.js'
 import { buildActivityWindows, scanHistoricalWindows } from '../lib/history.js'
 import { WorkspaceWatchRegistry } from '../lib/watch.js'
-import { candidateId, inspectPath } from '../lib/files.js'
+import { candidateId, cleanupSelection, inspectPath } from '../lib/files.js'
 import { releaseAgentLifecycle } from '../index.js'
 
 const HOUR = 60 * 60 * 1000
@@ -22,6 +22,7 @@ class FakeDsh {
     this.running = new Set()
     this.titles = new Map()
     this.failDelete = null
+    this.failCreate = null
     this.published = []
   }
 
@@ -59,6 +60,11 @@ class FakeDsh {
     return ids
   }
   async createSession(member) {
+    if (this.failCreate) {
+      const error = this.failCreate
+      this.failCreate = null
+      throw error
+    }
     if (this.sessions.has(member.id)) throw new Error('exists')
     this.sessions.set(member.id, JSON.parse(JSON.stringify(member)))
   }
@@ -113,7 +119,11 @@ async function fixture(options = {}) {
 }
 
 function toolCall(seq, name, args, cwd) {
-  return [{ type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } }, { type: 'tool/call', seq, time: seq, data: { turn: 1, step: 1, callId: `call-${seq}`, name, arguments: JSON.stringify(args) } }]
+  return [
+    { type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } },
+    { type: 'tool/call', seq, time: seq, data: { turn: 1, step: 1, callId: `call-${seq}`, name, arguments: JSON.stringify(args) } },
+    { type: 'tool/result', seq: seq * 10000 + 1, time: seq, data: { turn: 1, step: 1, message: { role: 'tool', toolCallId: `call-${seq}`, isError: false, content: [] } } },
+  ]
 }
 
 async function write(target, content) {
@@ -192,6 +202,38 @@ test('default discovery keeps only generated workspace files and rejects every o
   } finally { await f.cleanup() }
 })
 
+test('failed, rejected, unresolved and non-writing tool calls never become default cleanup candidates', async () => {
+  const f = await fixture()
+  try {
+    const failed = path.join(f.work, 'failed.txt')
+    const rejected = path.join(f.work, 'rejected.txt')
+    const unresolved = path.join(f.work, 'unresolved.txt')
+    const note = path.join(f.work, 'note.md')
+    const created = path.join(f.work, 'created.txt')
+    for (const file of [failed, rejected, unresolved, note, created]) await write(file, 'existing')
+    f.dsh.addSession('s1', {
+      cwd: f.work,
+      events: [
+        { type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } },
+        { type: 'tool/call', seq: 1, time: 1, data: { turn: 1, step: 1, callId: 'call-failed', name: 'write', arguments: JSON.stringify({ path: failed }) } },
+        { type: 'tool/result', seq: 10, time: 10, data: { turn: 1, step: 1, message: { role: 'tool', toolCallId: 'call-failed', isError: true, content: [] } } },
+        { type: 'tool/call', seq: 2, time: 2, data: { turn: 1, step: 1, callId: 'call-rejected', name: 'write', arguments: JSON.stringify({ path: rejected }) } },
+        { type: 'tool/result', seq: 20, time: 20, data: { turn: 1, step: 1, error: { name: 'Denied', code: 'E_DENIED', reason: 'rejected' }, message: { role: 'tool', toolCallId: 'call-rejected', isError: false, content: [] } } },
+        { type: 'tool/call', seq: 3, time: 3, data: { turn: 1, step: 1, callId: 'call-unresolved', name: 'write', arguments: JSON.stringify({ path: unresolved }) } },
+        { type: 'tool/call', seq: 4, time: 4, data: { turn: 1, step: 1, callId: 'call-note', name: 'create_note', arguments: JSON.stringify({ path: note }) } },
+        { type: 'tool/result', seq: 40, time: 40, data: { turn: 1, step: 1, message: { role: 'tool', toolCallId: 'call-note', isError: false, content: [] } } },
+        { type: 'tool/call', seq: 5, time: 5, data: { turn: 1, step: 1, callId: 'call-created', name: 'create_file', arguments: JSON.stringify({ path: created }) } },
+        { type: 'tool/result', seq: 50, time: 50, data: { turn: 1, step: 1, message: { role: 'tool', toolCallId: 'call-created', isError: false, content: [] } } },
+      ],
+    })
+    const preview = await f.service.previewTrash('s1')
+    const paths = preview.candidates.map((candidate) => candidate.path)
+    assert.ok(paths.includes(created))
+    for (const file of [failed, rejected, unresolved, note]) assert.ok(!paths.includes(file))
+    assert.deepEqual(preview.candidates.filter((candidate) => candidate.defaultSelected).map((candidate) => candidate.path), [created])
+  } finally { await f.cleanup() }
+})
+
 test('extended reference discovery still rejects outside and DSH-internal paths', async () => {
   const f = await fixture({ includeReferencedFiles: true })
   try {
@@ -220,6 +262,77 @@ test('extended reference discovery still rejects outside and DSH-internal paths'
   } finally { await f.cleanup() }
 })
 
+test('Windows excluded folder names are matched case-insensitively', { skip: process.platform !== 'win32' }, async () => {
+  const f = await fixture()
+  try {
+    const dependency = path.join(f.work, 'Node_Modules', 'pkg', 'index.js')
+    const vcs = path.join(f.work, '.GIT', 'config')
+    await write(dependency, 'dependency')
+    await write(vcs, 'config')
+    f.dsh.addSession('s1', {
+      cwd: f.work,
+      events: [
+        ...toolCall(1, 'write', { path: dependency }, f.work),
+        ...toolCall(2, 'write', { path: vcs }, f.work),
+      ],
+    })
+    const preview = await f.service.previewTrash('s1')
+    assert.deepEqual(preview.candidates, [])
+  } finally { await f.cleanup() }
+})
+
+test('case-variant write paths for the same Windows file produce one candidate', { skip: process.platform !== 'win32' }, async () => {
+  const f = await fixture()
+  try {
+    const file = path.join(f.work, 'Case-Target.txt')
+    await write(file, 'generated')
+    f.dsh.addSession('s1', {
+      cwd: f.work,
+      events: [
+        ...toolCall(1, 'write', { path: file }, f.work),
+        ...toolCall(2, 'write', { path: file.toLowerCase() }, f.work),
+      ],
+    })
+    const preview = await f.service.previewTrash('s1')
+    const matches = preview.candidates.filter((candidate) => candidate.path.toLowerCase() === file.toLowerCase())
+    assert.equal(matches.length, 1)
+    assert.equal(matches[0].defaultSelected, true)
+  } finally { await f.cleanup() }
+})
+
+test('junction directories cannot escape the workspace boundary during discovery or cleanup', { skip: process.platform !== 'win32' }, async () => {
+  const f = await fixture()
+  try {
+    const outside = path.join(f.root, 'outside')
+    const victim = path.join(outside, 'victim.txt')
+    const link = path.join(f.work, 'linked-outside')
+    await write(victim, 'outside data')
+    await symlink(outside, link, 'junction')
+    const linkedVictim = path.join(link, 'victim.txt')
+    f.dsh.addSession('s1', {
+      cwd: f.work,
+      events: toolCall(1, 'write', { path: linkedVictim }, f.work),
+    })
+    const preview = await f.service.previewTrash('s1')
+    assert.equal(preview.candidates.some((candidate) => candidate.path.toLowerCase() === linkedVictim.toLowerCase()), false)
+
+    const info = await inspectPath(linkedVictim)
+    assert.equal(info.kind, 'file')
+    const cleanup = await cleanupSelection({
+      members: [{ cwd: f.work }],
+      candidates: [{
+        path: linkedVictim,
+        kind: 'file',
+        selected: true,
+        selectedFingerprint: info.fingerprint,
+      }],
+    })
+    assert.equal(cleanup.deletedFiles.length, 0)
+    assert.equal(cleanup.skipped[0].reason, 'unsafe')
+    assert.equal(await readFile(victim, 'utf8'), 'outside data')
+  } finally { await f.cleanup() }
+})
+
 test('trashing preserves the complete group and restoring returns history, workspace order, archive and pin states', async () => {
   const f = await fixture()
   try {
@@ -243,7 +356,7 @@ test('trashing preserves the complete group and restoring returns history, works
     assert.deepEqual(f.dsh.workspaces.get('w1').sessionIds, originalOrder)
     assert.ok(f.dsh.isArchived('root'))
     assert.ok(f.dsh.isPinned('after'))
-    assert.deepEqual(f.dsh.published, ['root'])
+    assert.deepEqual([...new Set(f.dsh.published)], ['root'])
     assert.equal(await f.store.readMeta(entry.id), undefined)
   } finally { await f.cleanup() }
 })
@@ -275,6 +388,46 @@ test('expiry waits the full 72 hours, removes only selected files, prunes empty 
     assert.equal((await inspectPath(path.join(f.work, 'out'))).kind, 'dir')
     assert.equal((await inspectPath(f.work)).kind, 'dir')
     assert.equal(await f.store.readMeta(entry.id), undefined)
+  } finally { await f.cleanup() }
+})
+
+test('pruneEmptyDirs=false keeps parent directories after a purge and after a confirmed retry', async () => {
+  const f = await fixture()
+  try {
+    const firstParent = path.join(f.work, 'first-out', 'tmp')
+    const first = path.join(firstParent, 'summary.md')
+    await write(first, 'generated')
+    f.dsh.addSession('normal', { cwd: f.work, events: toolCall(1, 'write', { path: first }, f.work) })
+    const firstPreview = await f.service.previewTrash('normal')
+    const firstId = firstPreview.candidates.find((candidate) => candidate.path === first).id
+    const firstEntry = await f.service.commitTrash({ previewId: firstPreview.previewId, selectedIds: [firstId] })
+    await f.service.updateSelection(firstEntry.id, { selectedIds: [firstId], pruneEmptyDirs: false })
+    const firstPrepared = await f.service.preparePurge({ entryIds: [firstEntry.id] })
+    const firstResult = await f.service.purgeWithToken(firstPrepared.token)
+    assert.equal(firstResult.results[0].deletedFiles.length, 1)
+    assert.equal((await inspectPath(firstParent)).kind, 'dir')
+
+    const secondParent = path.join(f.work, 'second-out', 'tmp')
+    const second = path.join(secondParent, 'retry.md')
+    await write(second, 'generated')
+    f.dsh.addSession('retry', { cwd: f.work, events: toolCall(1, 'write', { path: second }, f.work) })
+    const secondPreview = await f.service.previewTrash('retry')
+    const secondId = secondPreview.candidates.find((candidate) => candidate.path === second).id
+    const secondEntry = await f.service.commitTrash({ previewId: secondPreview.previewId, selectedIds: [secondId] })
+    await f.service.updateSelection(secondEntry.id, { selectedIds: [secondId], pruneEmptyDirs: false })
+    await write(second, 'changed after consent')
+    const secondPrepared = await f.service.preparePurge({ entryIds: [secondEntry.id] })
+    await f.service.purgeWithToken(secondPrepared.token)
+    let tasks = (await f.service.listState()).tasks
+    assert.equal(tasks.length, 1)
+    assert.equal(tasks[0].status, 'needsReview')
+    assert.equal(f.store.getState().tasks[0].pruneEmptyDirs, false)
+    const retried = await f.service.retryTask(tasks[0].id, { reconfirm: true })
+    assert.equal(retried.resolved, true)
+    await assert.rejects(readFile(second, 'utf8'))
+    assert.equal((await inspectPath(secondParent)).kind, 'dir')
+    tasks = (await f.service.listState()).tasks
+    assert.equal(tasks.length, 0)
   } finally { await f.cleanup() }
 })
 
@@ -356,6 +509,45 @@ test('shared selected files are retained until the other consenting trash entry 
   } finally { await f.cleanup() }
 })
 
+test('retrying a failed cleanup still respects another trash entry selection on the same file', async () => {
+  const f = await fixture()
+  try {
+    const shared = path.join(f.work, 'retry-shared.md')
+    await write(shared, 'shared')
+    f.dsh.addSession('a', { cwd: f.work, events: toolCall(1, 'write', { path: shared }, f.work) })
+    f.dsh.addSession('b', { cwd: f.work, events: toolCall(1, 'write', { path: shared }, f.work) })
+    const previewA = await f.service.previewTrash('a')
+    const previewB = await f.service.previewTrash('b')
+    const sharedId = previewA.candidates.find((candidate) => candidate.path === shared).id
+    const entryA = await f.service.commitTrash({ previewId: previewA.previewId, selectedIds: [sharedId] })
+    const entryB = await f.service.commitTrash({ previewId: previewB.previewId, selectedIds: [] })
+    await write(shared, 'changed after consent')
+    const preparedA = await f.service.preparePurge({ entryIds: [entryA.id] })
+    await f.service.purgeWithToken(preparedA.token)
+    let tasks = (await f.service.listState()).tasks
+    assert.equal(tasks.length, 1)
+    assert.equal(tasks[0].status, 'needsReview')
+
+    await f.service.updateSelection(entryB.id, { selectedIds: [sharedId] })
+    const blocked = await f.service.retryTask(tasks[0].id, { reconfirm: true })
+    assert.equal(blocked.resolved, false)
+    assert.equal(blocked.result.skipped[0].reason, 'shared')
+    assert.equal(await readFile(shared, 'utf8'), 'changed after consent')
+    tasks = (await f.service.listState()).tasks
+    assert.equal(tasks.length, 1)
+    assert.equal(tasks[0].status, 'failed')
+    assert.match(tasks[0].error, /另一个回收站条目/)
+
+    const preparedB = await f.service.preparePurge({ entryIds: [entryB.id] })
+    const resultB = await f.service.purgeWithToken(preparedB.token)
+    assert.equal(resultB.results[0].deletedFiles.length, 1)
+    await assert.rejects(readFile(shared, 'utf8'))
+    const later = await f.service.retryTask(tasks[0].id)
+    assert.equal(later.resolved, true)
+    assert.equal((await f.service.listState()).tasks.length, 0)
+  } finally { await f.cleanup() }
+})
+
 test('immediate purge needs a fresh one-time confirmation token; unselected files are never removed', async () => {
   const f = await fixture()
   try {
@@ -371,6 +563,31 @@ test('immediate purge needs a fresh one-time confirmation token; unselected file
     await assert.rejects(f.service.purgeWithToken(prepared.token), /确认已过期/)
     assert.equal(await readFile(file, 'utf8'), 'keep')
     assert.equal(await f.store.readMeta(entry.id), undefined)
+  } finally { await f.cleanup() }
+})
+
+test('a purge confirmation is rejected when the selected files change before execution', async () => {
+  const f = await fixture()
+  try {
+    const first = path.join(f.work, 'first.txt')
+    const second = path.join(f.work, 'second.txt')
+    await write(first, 'first')
+    await write(second, 'second')
+    f.dsh.addSession('s1', {
+      cwd: f.work,
+      events: [...toolCall(1, 'write', { path: first }, f.work), ...toolCall(2, 'write', { path: second }, f.work)],
+    })
+    const preview = await f.service.previewTrash('s1')
+    const firstId = preview.candidates.find((candidate) => candidate.path === first).id
+    const secondId = preview.candidates.find((candidate) => candidate.path === second).id
+    const entry = await f.service.commitTrash({ previewId: preview.previewId, selectedIds: [firstId] })
+    const prepared = await f.service.preparePurge({ entryIds: [entry.id] })
+    assert.equal(prepared.summary.selectedFiles, 1)
+    await f.service.updateSelection(entry.id, { selectedIds: [firstId, secondId] })
+    await assert.rejects(f.service.purgeWithToken(prepared.token), /选择.*发生了变化/)
+    assert.equal(await readFile(first, 'utf8'), 'first')
+    assert.equal(await readFile(second, 'utf8'), 'second')
+    assert.ok(await f.store.readMeta(entry.id))
   } finally { await f.cleanup() }
 })
 
@@ -528,6 +745,29 @@ test('a preview confirmation is invalidated when a selected file changes before 
   } finally { await f.cleanup() }
 })
 
+test('a preview is invalidated when new child sessions or events appear before the move', async () => {
+  const f = await fixture()
+  try {
+    f.dsh.addSession('root', { cwd: f.work, title: '主对话' })
+    f.dsh.addSession('oldchild', { cwd: f.work, parentSession: 'root', origin: 'subagent', title: '旧子任务' })
+    const firstPreview = await f.service.previewTrash('root')
+    f.dsh.addSession('newchild', { cwd: f.work, parentSession: 'root', origin: 'subagent', title: '新子任务' })
+    await assert.rejects(f.service.commitTrash({ previewId: firstPreview.previewId, selectedIds: [] }), /发生了变化/)
+    assert.ok(f.dsh.sessions.has('root'))
+    assert.ok(f.dsh.sessions.has('oldchild'))
+    assert.ok(f.dsh.sessions.has('newchild'))
+    assert.equal((await f.store.listEntryIds()).length, 0)
+
+    const secondPreview = await f.service.previewTrash('root')
+    f.dsh.sessions.get('root').events.push({ type: 'user/message', seq: 99, time: Date.now(), data: { content: [{ type: 'text', text: 'new event after preview' }] } })
+    await assert.rejects(f.service.commitTrash({ previewId: secondPreview.previewId, selectedIds: [] }), /发生了变化/)
+    assert.ok(f.dsh.sessions.has('root'))
+    assert.ok(f.dsh.sessions.has('oldchild'))
+    assert.ok(f.dsh.sessions.has('newchild'))
+    assert.equal((await f.store.listEntryIds()).length, 0)
+  } finally { await f.cleanup() }
+})
+
 test('restore never overwrites a conflicting conversation and keeps the snapshot for a later retry', async () => {
   const f = await fixture()
   try {
@@ -546,6 +786,75 @@ test('restore never overwrites a conflicting conversation and keeps the snapshot
   } finally { await f.cleanup() }
 })
 
+test('a corrupt state.json is preserved and does not block plugin startup', async () => {
+  const f = await fixture()
+  try {
+    const original = '{This is not valid JSON'
+    await writeFile(f.store.stateFile, original)
+    const store2 = new TrashStore(path.join(f.root, 'data'))
+    const service2 = new RecycleService({ store: store2, dsh: f.dsh, scanner: { scanCandidates }, clock: f.now, retentionMs: 72 * HOUR, logger: { info() {}, warn() {} } })
+    await service2.init()
+    const state = await service2.listState()
+    assert.equal(state.entries.length, 0)
+    const files = await readdir(path.join(f.root, 'data'))
+    const backup = files.find((name) => /^state\.json\.corrupt-.*\.json$/.test(name))
+    assert.ok(backup)
+    assert.equal(await readFile(path.join(f.root, 'data', backup), 'utf8'), original)
+    assert.ok(state.logs.some((log) => log.message.includes('state.json')))
+    assert.equal(JSON.parse(await readFile(f.store.stateFile, 'utf8')).version, 1)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a corrupt meta.json is quarantined while the plugin starts and keeps the snapshot for inspection', async () => {
+  const f = await fixture()
+  try {
+    f.dsh.addSession('s1', { cwd: f.work, events: [] })
+    const preview = await f.service.previewTrash('s1')
+    const entry = await f.service.commitTrash({ previewId: preview.previewId, selectedIds: [] })
+    const metaFile = path.join(f.store.entryDir(entry.id), 'meta.json')
+    await writeFile(metaFile, '{broken metadata')
+    const store2 = new TrashStore(path.join(f.root, 'data'))
+    const service2 = new RecycleService({ store: store2, dsh: f.dsh, scanner: { scanCandidates }, clock: f.now, retentionMs: 72 * HOUR, logger: { info() {}, warn() {} } })
+    await service2.init()
+    const state = await service2.listState()
+    assert.equal(state.entries.length, 0)
+    assert.ok(state.logs.some((log) => log.action === 'trash' && log.status === 'error' && log.message.includes(entry.id)))
+    const files = await readdir(f.store.entryDir(entry.id))
+    const backup = files.find((name) => /^meta\.json\.corrupt-.*\.json$/.test(name))
+    assert.ok(backup)
+    assert.equal(await readFile(path.join(f.store.entryDir(entry.id), backup), 'utf8'), '{broken metadata')
+    assert.ok(await f.store.readSnapshot(entry.id))
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a corrupt snapshot does not block startup recovery or restore and leaves sessions untouched', async () => {
+  const f = await fixture()
+  try {
+    f.dsh.addSession('s1', { cwd: f.work, events: [] })
+    const preview = await f.service.previewTrash('s1')
+    const entry = await f.service.commitTrash({ previewId: preview.previewId, selectedIds: [] })
+    const meta = await f.store.readMeta(entry.id)
+    meta.status = 'restoring'
+    await f.store.writeMeta(entry.id, meta)
+    await writeFile(path.join(f.store.entryDir(entry.id), 'snapshot.json'), '{broken snapshot')
+    const store2 = new TrashStore(path.join(f.root, 'data'))
+    const service2 = new RecycleService({ store: store2, dsh: f.dsh, scanner: { scanCandidates }, clock: f.now, retentionMs: 72 * HOUR, logger: { info() {}, warn() {} } })
+    await service2.init()
+    assert.equal(f.dsh.sessions.has('s1'), false)
+    const state = await service2.listState()
+    assert.equal(state.entries.length, 1)
+    assert.ok(state.entries[0].restoreWarning)
+    await assert.rejects(service2.restore(entry.id), /记录已损坏/)
+    assert.equal(f.dsh.sessions.has('s1'), false)
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('pending-delete snapshots are recovered on restart when the native conversation disappeared', async () => {
   const f = await fixture()
   try {
@@ -561,6 +870,160 @@ test('pending-delete snapshots are recovered on restart when the native conversa
     const state = await service2.listState()
     assert.equal(state.entries.length, 1)
     assert.equal(state.entries[0].status, 'trashed')
+  } finally { await f.cleanup() }
+})
+
+test('pending-delete recovery keeps the snapshot when session existence cannot be verified', async () => {
+  const f = await fixture()
+  try {
+    f.dsh.addSession('s1', { cwd: f.work, events: [] })
+    const preview = await f.service.previewTrash('s1')
+    const entry = await f.service.commitTrash({ previewId: preview.previewId, selectedIds: [] })
+    const pending = await f.store.readMeta(entry.id)
+    pending.status = 'pending-delete'
+    await f.store.writeMeta(entry.id, pending)
+    const originalExists = f.dsh.exists.bind(f.dsh)
+    f.dsh.exists = async () => { throw new Error('storage temporarily unavailable') }
+
+    const store2 = new TrashStore(path.join(f.root, 'data'))
+    const service2 = new RecycleService({ store: store2, dsh: f.dsh, scanner: { scanCandidates }, clock: f.now, retentionMs: 72 * HOUR, logger: { info() {}, warn() {} } })
+    await service2.init()
+    const state = await service2.listState()
+    assert.equal(state.entries.length, 1)
+    assert.equal(state.entries[0].status, 'trashed')
+    const stored = await f.store.readMeta(entry.id)
+    assert.equal(stored.restoreIncomplete, true)
+    assert.ok(await f.store.readSnapshot(entry.id))
+
+    f.dsh.exists = originalExists
+    const restored = await service2.restore(entry.id)
+    assert.deepEqual(restored.restoredIds, ['s1'])
+    assert.ok(f.dsh.sessions.has('s1'))
+    assert.equal(await f.store.readMeta(entry.id), undefined)
+  } finally { await f.cleanup() }
+})
+
+test('partially deleted pending-delete groups keep their snapshot and can resume a complete restore', async () => {
+  const f = await fixture()
+  try {
+    f.dsh.addSession('root', { cwd: f.work, archived: true, title: '需要恢复的对话' })
+    f.dsh.addSession('child', { cwd: f.work, parentSession: 'root', origin: 'subagent', title: '子任务' })
+    const originalOrder = [...f.dsh.workspaces.get('w1').sessionIds]
+    const preview = await f.service.previewTrash('root')
+    const entry = await f.service.commitTrash({ previewId: preview.previewId, selectedIds: [] })
+    const pending = await f.store.readMeta(entry.id)
+    pending.status = 'pending-delete'
+    await f.store.writeMeta(entry.id, pending)
+    const snapshot = await f.store.readSnapshot(entry.id)
+    await f.dsh.createSession(snapshot.members[0])
+
+    const store2 = new TrashStore(path.join(f.root, 'data'))
+    const service2 = new RecycleService({ store: store2, dsh: f.dsh, scanner: { scanCandidates }, clock: f.now, retentionMs: 72 * HOUR, logger: { info() {}, warn() {} } })
+    await service2.init()
+    const state = await service2.listState()
+    assert.equal(state.entries.length, 1)
+    assert.equal(state.entries[0].status, 'trashed')
+    assert.equal((await f.store.readMeta(entry.id)).restoreIncomplete, true)
+    assert.equal(f.dsh.sessions.has('root'), true)
+    assert.equal(f.dsh.sessions.has('child'), false)
+
+    const restored = await service2.restore(entry.id)
+    assert.deepEqual(restored.restoredIds, ['root', 'child'])
+    assert.equal(f.dsh.sessions.has('child'), true)
+    assert.deepEqual(f.dsh.workspaces.get('w1').sessionIds, originalOrder)
+    assert.ok(f.dsh.isArchived('root'))
+    assert.equal(await f.store.readMeta(entry.id), undefined)
+  } finally { await f.cleanup() }
+})
+
+test('an interrupted restore resumes missing members and completes workspace, archive and publication state', async () => {
+  const f = await fixture()
+  try {
+    f.dsh.addSession('before', { cwd: f.work, title: 'before' })
+    f.dsh.addSession('root', { cwd: f.work, archived: true, title: '需要恢复的对话' })
+    f.dsh.addSession('child', { cwd: f.work, parentSession: 'root', origin: 'subagent', title: '子任务' })
+    const originalOrder = [...f.dsh.workspaces.get('w1').sessionIds]
+    const preview = await f.service.previewTrash('root')
+    const entry = await f.service.commitTrash({ previewId: preview.previewId, selectedIds: [] })
+    const meta = await f.store.readMeta(entry.id)
+    meta.status = 'restoring'
+    await f.store.writeMeta(entry.id, meta)
+    const snapshot = await f.store.readSnapshot(entry.id)
+    await f.dsh.createSession(snapshot.members[0])
+
+    const store2 = new TrashStore(path.join(f.root, 'data'))
+    const service2 = new RecycleService({ store: store2, dsh: f.dsh, scanner: { scanCandidates }, clock: f.now, retentionMs: 72 * HOUR, logger: { info() {}, warn() {} } })
+    await service2.init()
+
+    const state = await service2.listState()
+    assert.equal(state.entries.length, 0)
+    assert.ok(f.dsh.sessions.has('root'))
+    assert.deepEqual(f.dsh.sessions.get('child').events, [])
+    assert.deepEqual(f.dsh.workspaces.get('w1').sessionIds, originalOrder)
+    assert.ok(f.dsh.isArchived('root'))
+    assert.deepEqual([...new Set(f.dsh.published)], ['root'])
+    assert.ok(state.logs.some((log) => log.action === 'restore' && log.status === 'success'))
+  } finally { await f.cleanup() }
+})
+
+test('a restore interrupted after recreating all members still completes archive state and removes the snapshot', async () => {
+  const f = await fixture()
+  try {
+    f.dsh.addSession('root', { cwd: f.work, archived: true, title: '已归档对话' })
+    const preview = await f.service.previewTrash('root')
+    const entry = await f.service.commitTrash({ previewId: preview.previewId, selectedIds: [] })
+    const meta = await f.store.readMeta(entry.id)
+    meta.status = 'restoring'
+    await f.store.writeMeta(entry.id, meta)
+    const snapshot = await f.store.readSnapshot(entry.id)
+    for (const member of snapshot.members) await f.dsh.createSession(member)
+
+    const store2 = new TrashStore(path.join(f.root, 'data'))
+    const service2 = new RecycleService({ store: store2, dsh: f.dsh, scanner: { scanCandidates }, clock: f.now, retentionMs: 72 * HOUR, logger: { info() {}, warn() {} } })
+    await service2.init()
+
+    const state = await service2.listState()
+    assert.equal(await f.store.readMeta(entry.id), undefined)
+    assert.deepEqual(f.dsh.workspaces.get('w1').sessionIds, ['root'])
+    assert.ok(f.dsh.isArchived('root'))
+    assert.deepEqual([...new Set(f.dsh.published)], ['root'])
+    assert.ok(state.logs.some((log) => log.action === 'restore' && log.status === 'success'))
+  } finally { await f.cleanup() }
+})
+
+test('a failed resume keeps the remaining snapshot visible and a later retry continues without overwriting existing members', async () => {
+  const f = await fixture()
+  try {
+    f.dsh.addSession('root', { cwd: f.work, archived: true, title: '需要恢复的对话' })
+    f.dsh.addSession('child', { cwd: f.work, parentSession: 'root', origin: 'subagent', title: '子任务' })
+    const originalOrder = [...f.dsh.workspaces.get('w1').sessionIds]
+    const preview = await f.service.previewTrash('root')
+    const entry = await f.service.commitTrash({ previewId: preview.previewId, selectedIds: [] })
+    const meta = await f.store.readMeta(entry.id)
+    meta.status = 'restoring'
+    await f.store.writeMeta(entry.id, meta)
+    const snapshot = await f.store.readSnapshot(entry.id)
+    await f.dsh.createSession(snapshot.members[0])
+    f.dsh.failCreate = new Error('simulated write failure')
+
+    const store2 = new TrashStore(path.join(f.root, 'data'))
+    const service2 = new RecycleService({ store: store2, dsh: f.dsh, scanner: { scanCandidates }, clock: f.now, retentionMs: 72 * HOUR, logger: { info() {}, warn() {} } })
+    await service2.init()
+
+    const paused = await service2.listState()
+    assert.equal(paused.entries.length, 1)
+    assert.equal(paused.entries[0].status, 'trashed')
+    assert.equal(paused.entries[0].restoreWarning, '上次恢复未完成，已保留回收站中的记录；可以再次尝试恢复。')
+    const stored = await f.store.readMeta(entry.id)
+    assert.equal(stored.restoreIncomplete, true)
+    assert.equal(f.dsh.sessions.has('root'), true)
+    assert.equal(f.dsh.sessions.has('child'), false)
+
+    const resumed = await service2.restore(entry.id)
+    assert.deepEqual(resumed.restoredIds, ['root', 'child'])
+    assert.deepEqual(f.dsh.workspaces.get('w1').sessionIds, originalOrder)
+    assert.ok(f.dsh.isArchived('root'))
+    assert.equal(await f.store.readMeta(entry.id), undefined)
   } finally { await f.cleanup() }
 })
 
@@ -608,12 +1071,15 @@ test('historical discovery scans only real turn windows and excludes volatile de
     const empty = path.join(work, 'generated', 'empty-output')
     const outside = path.join(work, 'before-window.txt')
     const dependency = path.join(work, 'node_modules', 'package', 'index.js')
+    const mixedCaseDependency = path.join(work, 'Node_Modules', 'package', 'index.js')
     await write(inside, 'script output')
     await write(outside, 'older file')
     await write(dependency, 'ignored dependency')
+    if (process.platform === 'win32') await write(mixedCaseDependency, 'ignored mixed-case dependency')
     await mkdir(empty)
     await utimes(inside, new Date(base), new Date(base))
     await utimes(empty, new Date(base), new Date(base))
+    if (process.platform === 'win32') await utimes(mixedCaseDependency, new Date(base), new Date(base))
     await utimes(outside, new Date(base - 10 * 60 * 1000), new Date(base - 10 * 60 * 1000))
     const windows = buildActivityWindows([{
       id: 'old',
@@ -632,6 +1098,7 @@ test('historical discovery scans only real turn windows and excludes volatile de
     assert.ok(found.includes(empty))
     assert.ok(!found.includes(outside))
     assert.ok(!found.some((target) => target.includes('node_modules')))
+    if (process.platform === 'win32') assert.ok(!found.some((target) => target.includes('Node_Modules')))
     assert.equal(result.truncated, false)
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -712,7 +1179,9 @@ test('runtime watcher batches active workspace changes, skips dependency folders
       listener('rename', 'generated.txt')
       listener('rename', 'empty-output')
       listener('rename', path.join('node_modules', 'dependency.js'))
+      if (process.platform === 'win32') listener('rename', path.join('Node_Modules', 'dependency.js'))
       listener('rename', path.join('.git', 'index.lock'))
+      if (process.platform === 'win32') listener('rename', path.join('.GIT', 'index.lock'))
       await waitFor(() => batches.length === 1)
       assert.deepEqual(new Set(batches[0].paths), new Set([output, empty]))
       assert.equal(batches[0].sessionId, 'live')

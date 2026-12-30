@@ -6,6 +6,35 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-30
+
+### 修复 / Fixed
+
+- **文件系统边界**：删除和揭示位置前重新解析真实路径，并逐级拒绝符号链接或 Windows 目录联接；扫描阶段同样过滤经过联接点或解析到工作区外的候选，防止看似位于工作区内的路径实际指向外部文件。
+  **Filesystem boundary**: re-resolves real paths before deletion or reveal and rejects symlinks or Windows directory junctions at every component. Discovery also drops candidates routed through junctions or resolving outside the workspace, preventing an in-workspace-looking path from targeting an external file.
+- **恢复与崩溃恢复**：恢复中断后重启会补齐缺失成员并完成工作区归属、归档、置顶和界面发布；部分失败会保留快照供再次恢复，且不会覆盖已存在的对话。移入流程在无法确认成员状态时不再误删快照。
+  **Restore and crash recovery**: after an interrupted restore, startup recreates missing members and completes workspace membership, archive, pin, and UI publication. Partial failure keeps the snapshot for another attempt and never overwrites existing conversations. An interrupted move no longer discards its snapshot when member existence cannot be verified.
+- **确认后变化**：永久删除令牌绑定确认时的选择集与空目录裁剪选项，选择变化后必须重新确认。预览后新增子对话、追加事件或开始运行会取消移入，避免删除未出现在确认预览中的内容。
+  **Changes after confirmation**: permanent-deletion tokens are bound to the confirmed selection and empty-directory pruning option, so a changed selection must be confirmed again. New child sessions, new events, or a started turn after preview cancel the move and prevent deleting content not shown in the confirmation.
+- **写入证据**：只有带成功结果的写入工具调用才产生默认候选；失败、被拒绝或没有结果记录的写入，以及名称相近的非写入工具（如 `create_note`），不会让已有文件被默认选中。
+  **Write evidence**: only write-tool calls with a successful result produce default candidates. Failed, rejected, or unresolved writes, and similarly named non-writing tools such as `create_note`, no longer cause existing files to be selected by default.
+- **重试与选项**：失败重试继续遵守其他回收站条目的共享路径保护；`pruneEmptyDirs: false` 在立即删除和重试时均被遵守，不再强制裁剪空目录。
+  **Retry and options**: retrying a failed cleanup now honors shared-path protection from other recycle-bin entries. `pruneEmptyDirs: false` is honored by immediate deletion and retries instead of forcing empty-directory pruning.
+- **Windows 大小写**：排除目录和候选去重按 Windows 不区分大小写处理，路径长度比较也使用同一规则。
+  **Windows case handling**: excluded folders and candidate deduplication are case-insensitive on Windows, and path-prefix comparisons use the same rule.
+
+### 安全 / Security
+
+- **持久化损坏**：无法解析的 `state.json` 或 `meta.json` 会改名保留并记录提示，不阻塞插件启动，也不会删除原始对话、文件或快照；损坏的恢复快照会被安全跳过。
+  **Corrupt persistence**: unreadable `state.json` or `meta.json` files are renamed aside with a warning instead of blocking startup, and original conversations, files, and snapshots are not deleted. A corrupt restore snapshot is skipped safely.
+- **CI 供应链**：GitHub Actions 固定到官方操作的提交 SHA，并关闭检出步骤的持久凭证。
+  **CI supply chain**: GitHub Actions are pinned to commit SHAs of the official actions, with persisted checkout credentials disabled.
+
+### 测试 / Tests
+
+- 回归测试增加到 41 项，新增联接点越界、恢复与移入中断续传、损坏持久化文件、确认计划变化、预览后会话变化、失败写入过滤、Windows 大小写、共享路径重试保护以及目录裁剪选项等覆盖；在 Windows 上全部通过。
+  Regression tests increased to 41, adding junction escapes, interrupted move/restore continuation, corrupt persistence, confirmation-plan changes, post-preview session changes, failed-write filtering, Windows casing, shared-path retry protection, and directory-pruning options. All pass on Windows.
+
 ## [1.0.3] - 2026-12-29
 
 ### 变更 / Changed
@@ -105,7 +134,8 @@ The project follows [Semantic Versioning 2.0.0](https://semver.org/) and the for
 - 本版本未附开源许可证（`UNLICENSED`）。
   No open-source license is attached to this release (`UNLICENSED`).
 
-[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/BoomKaca/dsh-recycle-bin/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.4
 [1.0.3]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.3
 [1.0.2]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.2
 [1.0.1]: https://github.com/BoomKaca/dsh-recycle-bin/releases/tag/v1.0.1

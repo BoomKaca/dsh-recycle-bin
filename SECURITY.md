@@ -4,9 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 1.0.1+ | Yes / 是 |
-| 1.0.0 | No / 否 |
-| < 1.0.0 | No / 否 |
+| 1.0.4+ | Yes / 是 |
+| < 1.0.4 | No / 否（请升级 / upgrade） |
 
 ## Reporting a vulnerability / 报告安全问题
 
@@ -28,16 +27,30 @@ The source repository may contain only plugin code, tests, build metadata, and d
 - credentials, tokens, cookies, or authentication files
 - screenshots of real conversations or file listings
 
-If the repository is made public, Git commit metadata is public too. Commits in this repository use the author identity `BoomKaca <101821782+BoomKaca@users.noreply.github.com>` as requested by the repository owner. Change the local Git identity and rewrite commit metadata before publishing if that address should not be public.
+If the repository is made public, Git commit metadata is public too. Existing history contains commits authored by `BoomKaca <101821782+BoomKaca@users.noreply.github.com>`. Change the local Git identity and rewrite commit metadata before publishing if that address should not be public.
 
 源码仓库只应包含插件代码、测试、构建元数据和说明文档。不要把 DSH Profile、`plugin-data`、回收站快照、日志、真实路径或凭证加入 Git。若将仓库公开，提交作者姓名和邮箱也会公开；如不希望公开该邮箱，应在公开前更换 Git 身份并重写提交。
 
 ## Data boundary / 数据边界
 
+- The HTTP endpoints under `/api/chat-recycle-bin` rely on the DSH host's authentication and origin checks; the plugin does not implement a separate login or listen on its own port.
 - The plugin makes no outbound network requests and has no telemetry.
 - Conversation snapshots are stored locally under the active DSH Profile. They contain conversation content, titles, workspace metadata, and file paths and are not additionally encrypted.
-- File cleanup is governed by explicit consent, original-path verification, fingerprint checks, shared-selection protection, and non-recursive folder removal. Permanent deletion is not secure erasure.
+- File cleanup is governed by explicit consent, original-path verification, real-path and per-component link checks, fingerprint checks, shared-selection protection, and non-recursive folder removal. Permanent deletion is not secure erasure.
+- Permanent-deletion confirmations are single-use, short-lived, and bound to the selected candidates and pruning option confirmed by the user.
 - Backups, sync tools, filesystem copies, and external programs are outside the plugin's control.
+
+插件通过 `/api/chat-recycle-bin` 提供的接口依赖 DSH 宿主的认证与来源校验，不另行实现登录，也不监听独立端口。插件不发起外联网络请求，不收集遥测。删除流程要求明确选择、原路径与真实路径核对、逐级链接检查、文件指纹、共享选择保护和非递归目录移除；永久删除不等同于安全擦除。永久删除确认一次性有效、短时过期，并绑定用户确认的选择集与空目录裁剪选项。
+
+## Known security boundaries / 已知安全边界
+
+- A local process able to replace filesystem paths concurrently between validation and the final unlink/rmdir can still create a time-of-check/time-of-use window. The plugin narrows this window and deletes the resolved real path, but does not provide atomic handle-relative deletion.
+- Shared-path protection compares normalized path strings (case-insensitive on Windows). Hard links, short-name aliases, or other filesystem aliases that resolve to the same object under different names are not detected as shared.
+- Corrupt persistence files are renamed aside and reported, not automatically reconstructed. A corrupt snapshot can be inspected and kept, but the plugin cannot restore conversations from it.
+- An authenticated local caller can create previews, confirmation tokens, and captured-file entries within their normal lifetime. The plugin does not impose a separate global quota beyond bounded preview candidates, request size, and log size.
+- The plugin is verified on Windows with DSH 0.4.0-rc.1. Other platforms and DSH versions have not received the same runtime validation.
+
+如果本地进程能在校验与最终 `unlink`/`rmdir` 之间并发替换文件系统路径，仍存在一个很窄的检查与使用时间窗；插件会缩小该窗口并删除解析后的真实路径，但不提供基于句柄的原子删除。共享路径保护按规范化后的字符串比较（Windows 不区分大小写），不会识别通过硬链接、短文件名别名等映射到同一对象的不同名字。损坏的持久化文件只会改名保留并提示，不会自动重建；损坏的快照无法用于恢复对话。通过认证的本地调用者可在正常生命周期内创建预览、确认令牌和文件捕获条目，除预览候选、请求体与日志的既有上限外没有额外全局配额。当前仅在 Windows 与 DSH 0.4.0-rc.1 上完成实机验证。
 
 ## 1.0.0 indexing defect / 1.0.0 索引缺陷
 
